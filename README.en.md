@@ -2,7 +2,7 @@
 
 **Three monitors, three projections, one game window.** An unofficial Windows x64 mod for Wreckfest 2. It works without NVIDIA Surround and leaves Windows display settings unchanged. The control panel is in Russian.
 
-[**Download for Windows x64 ↓**](https://github.com/miva-spec/Wreckfest2-Triple/releases/download/v0.1.0-alpha.1/Wreckfest2-Triple-v0.1.0-alpha.1-win-x64.zip) · [Release notes](https://github.com/miva-spec/Wreckfest2-Triple/releases/tag/v0.1.0-alpha.1) · [Русский](README.md)
+[**Download for Windows x64 ↓**](https://github.com/miva-spec/Wreckfest2-Triple/releases/download/v0.1.0-alpha.1/Wreckfest2-Triple-v0.1.0-alpha.1-win-x64.zip) · [Release notes](https://github.com/miva-spec/Wreckfest2-Triple/releases/tag/v0.1.0-alpha.1) · [Benchmarks](#triple-screen-benchmarks) · [Русский](README.md)
 
 > [!WARNING]
 > **Early alpha · 0.1.0-alpha.1**
@@ -35,6 +35,56 @@ Select **Выключить триплу** to restore the normal game window bef
 | 4K UHD · 3840 × 2160 | 11520 × 2160 | Simulated setup |
 
 Tested with Wreckfest 2 `0.384756`, Steam Build `27407152`. A game update may break compatibility. Frame rates vary with hardware, track and grid size.
+
+## Triple-screen benchmarks
+
+**Three MSI MAG displays, each at 2560 × 1440 and 180 Hz.** The game window spans 7680 × 1440 in both modes. With DLSS, this is the output resolution.
+
+- **GPU** — NVIDIA GeForce RTX 5080, 16 GB. Driver 621.24.
+- **CPU and RAM** — AMD Ryzen 9 9950X3D, 64 GB DDR5-6000 (2 × 32 GB).
+- **Motherboard and OS** — ASUS ROG Strix X870E-H Gaming WiFi7, Windows 11 Pro.
+
+| Mode | Scene | Duration | Displayed FPS¹ | Scene FPS² |
+| --- | --- | ---: | ---: | ---: |
+| DLSS and FG off | Skogland, start | 29.9 s | **65.0** | — |
+| DLSS and FG off | Dalsbanen, sunset | 29.9 s | **57.9** | — |
+| DLSS and FG off | Hogtown, derby | 31.9 s | **43.8** | — |
+| DLSS Quality + FG 1 | Run 1 | 16 s | — | **87.6** |
+| DLSS Quality + FG 1 | Run 2 | 30 s | — | **107.7** |
+
+¹ Average displayed FPS based on PresentMon display intervals. PresentMon recorded zero dropped frames in these three captures.
+
+² The mod counts scene frames **before frame generation**. FG 1 is the Frame Generation setting shown in the game menu. The final display rate including generated frames was not verified in these runs. A dash means the metric was unmeasured or unverified.
+
+> [!NOTE]
+> The runs used different scenes and mod builds. They cannot establish a percentage gain from DLSS or frame generation. The starts and derby used a 24-car grid and cockpit view. The two DLSS logs do not identify the track.
+
+<details>
+<summary><strong>Graphics, camera and test conditions</strong></summary>
+
+| Setting | DLSS and FG off | DLSS Quality + FG 1 |
+| --- | --- | --- |
+| Renderer | v52 | v54 |
+| VSync | On | Off |
+| Vertical FOV | 36° | 36°³ |
+| Seat height | −8 cm | −7.5 cm³ |
+| Camera pitch | +6° | +4.5°³ |
+
+¹ The 30-second DLSS run includes a record of the camera settings. There is no separate settings snapshot for the 16-second run.
+
+The game stores two graphics profiles. Triple-screen profile selection was automatic. The logs do not identify which preset the engine applied to each scene.
+
+| Quality | Main profile | Triple-screen profile |
+| --- | --- | --- |
+| Textures and shadows | Medium | Medium |
+| Car detail | Ultra | High |
+| Vegetation and small objects | Ultra | Medium |
+| Particles and smoke | High | Low |
+| SSAO | Medium | Low |
+
+The v52 captures cover short scenes. AI cars accelerated and collided while the player car remained stationary until contact. No full lap was timed.
+
+</details>
 
 ## In-game controls
 
