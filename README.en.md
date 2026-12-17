@@ -24,9 +24,11 @@
 4. Start Wreckfest 2 in **Windowed** mode on one of the three displays. Leave the game's own triple-screen and split-screen modes disabled. Set DLSS and Frame Generation before enabling the mod.
 5. From the menu, lobby or race, use **Alt + Tab** to open the panel and select **Включить триплу** (Enable Triple). No pause is required. The three views appear once the game supplies a compatible camera. Manual activation persists between events.
 
-Select **Выключить триплу** to restore the normal game window before changing graphics settings or resolution. Exit the game to unload the module completely.
+Select **Выключить триплу** (Disable Triple) to restore the normal game window before changing graphics settings or resolution. Exit the game to unload the module completely.
 
 ## Display modes
+
+The panel chooses three monitors based on the position of the game window. If several groups qualify, move the window to the centre monitor of the group you want.
 
 | Per monitor | Game window | Test coverage |
 | --- | --- | --- |
@@ -70,7 +72,7 @@ Tested with Wreckfest 2 `0.384756`, Steam Build `27407152`. A game update may br
 | Seat height | −8 cm | −7.5 cm³ |
 | Camera pitch | +6° | +4.5°³ |
 
-¹ The 30-second DLSS run includes a record of the camera settings. There is no separate settings snapshot for the 16-second run.
+³ The 30-second DLSS run includes a record of the camera settings. There is no separate settings snapshot for the 16-second run.
 
 The game stores two graphics profiles. Triple-screen profile selection was automatic. The logs do not identify which preset the engine applied to each scene.
 
@@ -98,11 +100,11 @@ The v52 captures cover short scenes. AI cars accelerated and collided while the 
 | **Enter** | Save and close |
 | **Esc** or the overlay shortcut again | Discard the preview |
 
-Click the shortcut next to **Оверлей** to record a different key or combination. Switching away from the game cancels unsaved adjustments.
+Click the shortcut next to **Оверлей** (Overlay) to record a different key or combination. Switching away from the game cancels unsaved adjustments.
 
 ## Automatic activation and multiplayer
 
-**Автозапуск в заезде** waits for telemetry indicating that your car is on track in a single-player or multiplayer race. Keep the panel open or minimised and the game in focus. Use manual activation in the lobby. Replays and spectator mode do not trigger auto-start.
+**Автозапуск в заезде** (Auto-start in race) waits for telemetry indicating that your car is on track in a single-player or multiplayer race. Keep the panel open or minimised and the game in focus. Use manual activation in the lobby. Replays and spectator mode do not trigger auto-start.
 
 The mod loads a rendering module into the game process. Only use it on servers that permit client modifications. Server compatibility is not guaranteed. To return to an unmodified client, close the panel and restart the game.
 
