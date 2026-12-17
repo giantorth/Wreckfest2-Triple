@@ -13,9 +13,14 @@
 
 ## Quick start
 
+> [!TIP]
+> **Already set up triple screens in iRacing?** Click **Импорт app.ini** (Import app.ini) and select `Documents\iRacing\app.ini`, or drag the file into the mod window.
+>
+> The mod imports your seat height, calculates camera pitch from the horizon position and converts the total horizontal FOV to a vertical FOV for each of the three 16:9 displays. Your iRacing file stays unchanged.
+
 1. Extract the ZIP and open `Wreckfest2-Triple.exe`. You need Windows x64, .NET Framework 4.8 and the Steam version of Wreckfest 2. The executable is unsigned.
 2. Check that the three displays have the same resolution and form a continuous horizontal row with aligned top edges. An extra monitor outside the group is fine.
-3. Choose **Импорт app.ini** to import camera settings from an iRacing triple-screen profile, or set seat height, horizon tilt and vertical FOV manually. The importer opens the file read-only. **Пропустить обучение** skips the tutorial.
+3. Import your iRacing camera settings or adjust the camera manually. **Пропустить обучение** (Skip tutorial) takes you straight to the panel.
 4. Start Wreckfest 2 in **Windowed** mode on one of the three displays. Leave the game's own triple-screen and split-screen modes disabled. Set DLSS and Frame Generation before enabling the mod.
 5. From the menu, lobby or race, use **Alt + Tab** to open the panel and select **Включить триплу** (Enable Triple). No pause is required. The three views appear once the game supplies a compatible camera. Manual activation persists between events.
 
