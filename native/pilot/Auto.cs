@@ -1,0 +1,87 @@
+using System;
+using System.Diagnostics;
+using System.Net.Sockets;
+using System.Threading.Tasks;
+
+sealed partial class Pilot {
+    RaceFeed feed;
+    bool pendingConfig,feedConfigured;
+    long retryConfigAt;
+    // Clicking the button is independent of UDP, session type, pause and game focus.
+    bool CanStart {get{return layout.Ready && link!=null && link.Compatible && !link.Blocked && !Active && installError.Length==0;}}
+    enum RaceAction { Wait, Enable, Disable }
+    RaceAction Decide(long now){
+        if(closed || commanding || polling || link==null || !link.Compatible || !options.Auto || feed==null || !feedConfigured)return RaceAction.Wait;
+        if(Active)return feed.Gate.MayStop(now) && link.Error==0 && link.State!=9?RaceAction.Disable:RaceAction.Wait;
+        return CanStart && !binding && feed.Gate.MayStart(now) && GameFocused()?RaceAction.Enable:RaceAction.Wait;
+    }
+    void DisconnectFeed(){
+        if(feed!=null)feed.Dispose();
+        feed=null;feedConfigured=false;
+    }
+    static bool RunningGame(){
+        var games=Process.GetProcessesByName("Wreckfest2");
+        foreach(var p in games)p.Dispose();
+        return games.Length>0;
+    }
+    void SetupFeed(){
+        pendingConfig=false;feedNote="";
+        DisconnectFeed();
+        retryConfigAt=clock.ElapsedMilliseconds+12000;
+        try{
+            if(options.Auto)feed=new RaceFeed();
+            string path=TelemetrySettings.Locate();
+            if(path==null){
+                if(options.Auto){
+                    pendingConfig=true;
+                    feedNote="Профиль телеметрии не найден. Запусти игру и закрой её один раз. Доступно ручное включение.";
+                }
+                return;
+            }
+            bool canEdit=!RunningGame();
+            bool enabled=TelemetrySettings.Configure(path,package.Root,options.Auto,canEdit);
+            pendingConfig=enabled!=options.Auto;
+            feedConfigured=enabled && options.Auto;
+            if(pendingConfig)feedNote=options.Auto?
+                "Оставь панель открытой и перезапусти игру для автозапуска. Сейчас доступно ручное включение.":
+                "Автозапуск выключен. Для возврата конфига закрой игру до выхода из панели.";
+        }catch(SocketException){
+            feedNote="Локальный порт 32154 занят. Включи триплу вручную или освободи порт и повтори.";
+        }catch(InvalidOperationException ex){
+            feedNote=ex.Message;
+        }catch{
+            feedNote="Нет локальной телеметрии. Триплу можно включить вручную в меню игры.";
+        }finally{ShowBinding();}
+    }
+    async Task DriveRace(){
+        switch(Decide(clock.ElapsedMilliseconds)){
+            case RaceAction.Enable:await Command(true,true);break;
+            case RaceAction.Disable:
+                feed.Gate.TriedStop=true;
+                await Command(false,true);break;
+        }
+    }
+    void NoteCommand(bool start,bool automatic){
+        ReleaseKeys();
+        if(feed==null)return;
+        var gate=feed.Gate;
+        // A start/stop pair before the first race packet must not consume
+        // the next race. A stop on track must suppress an immediate restart.
+        if((start && automatic) || (!automatic && gate.Current==RaceGate.Phase.Race))gate.Hold();
+        // Only a session started by telemetry may be stopped by telemetry.
+        gate.Managed=start && automatic;
+        if(start)gate.TriedStop=false;
+    }
+    void UpdateAutoStatus(ref string status,ref string detail){
+        if(!options.Auto || feed==null || !feedConfigured || !RacePage || !CanStart)return;
+        var gate=feed.Gate;
+        if(!gate.Fresh(clock.ElapsedMilliseconds))return;
+        if(gate.Current==RaceGate.Phase.Lobby){
+            status="Сетевое лобби";
+            detail="Можно включить сейчас или дождаться старта заезда.";
+        }else if(gate.Attempted && gate.Current==RaceGate.Phase.Race){
+            status="Доступно ручное включение";
+            detail="Автозапуск возобновится в следующем заезде.";
+        }
+    }
+}
