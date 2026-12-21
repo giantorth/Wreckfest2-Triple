@@ -34,7 +34,7 @@ sealed partial class Pilot {
             if(path==null){
                 if(options.Auto){
                     pendingConfig=true;
-                    feedNote="Профиль телеметрии не найден. Запусти игру и закрой её один раз. Доступно ручное включение.";
+                    feedNote="Telemetry profile not found. Start the game and close it once. Manual activation is available.";
                 }
                 return;
             }
@@ -43,14 +43,14 @@ sealed partial class Pilot {
             pendingConfig=enabled!=options.Auto;
             feedConfigured=enabled && options.Auto;
             if(pendingConfig)feedNote=options.Auto?
-                "Оставь панель открытой и перезапусти игру для автозапуска. Сейчас доступно ручное включение.":
-                "Автозапуск выключен. Для возврата конфига закрой игру до выхода из панели.";
+                "Keep the panel open and restart the game to use auto-start. Manual activation is available now.":
+                "Auto-start is off. To restore the original config, close the game before exiting the panel.";
         }catch(SocketException){
-            feedNote="Локальный порт 32154 занят. Включи триплу вручную или освободи порт и повтори.";
+            feedNote="Local port 32154 is in use. Enable Triple manually, or free the port and try again.";
         }catch(InvalidOperationException ex){
             feedNote=ex.Message;
         }catch{
-            feedNote="Нет локальной телеметрии. Триплу можно включить вручную в меню игры.";
+            feedNote="No local telemetry. You can enable Triple manually from the game menu.";
         }finally{ShowBinding();}
     }
     async Task DriveRace(){
@@ -77,11 +77,11 @@ sealed partial class Pilot {
         var gate=feed.Gate;
         if(!gate.Fresh(clock.ElapsedMilliseconds))return;
         if(gate.Current==RaceGate.Phase.Lobby){
-            status="Сетевое лобби";
-            detail="Можно включить сейчас или дождаться старта заезда.";
+            status="Online lobby";
+            detail="Enable it now or wait for the race to start.";
         }else if(gate.Attempted && gate.Current==RaceGate.Phase.Race){
-            status="Доступно ручное включение";
-            detail="Автозапуск возобновится в следующем заезде.";
+            status="Manual activation available";
+            detail="Auto-start resumes in the next race.";
         }
     }
 }

@@ -18,7 +18,7 @@ sealed class Bundle {
     public Bundle(string root){Root=root;}
     public static Stream Open(string name){
         var s=Assembly.GetExecutingAssembly().GetManifestResourceStream(name);
-        if(s==null)throw new IOException("Нет компонента "+name);
+        if(s==null)throw new IOException("Missing component "+name);
         return s;
     }
     static string Hash(byte[] b){
@@ -99,24 +99,24 @@ sealed class Preferences {
         decimal h,p,f;
         if(lines.Length!=5 || !Decimal.TryParse(lines[0],NumberStyles.Float,Inv,out h) ||
             !Decimal.TryParse(lines[1],NumberStyles.Float,Inv,out p) || !Decimal.TryParse(lines[2],NumberStyles.Float,Inv,out f) ||
-            h< -50 || h>50 || p< -30 || p>30 || f<30 || f>100)throw new FormatException("Проверь сохранённый профиль камеры.");
+            h< -50 || h>50 || p< -30 || p>30 || f<30 || f>100)throw new FormatException("Check the saved camera profile.");
         return new Preferences{Height=h,Pitch=p,Fov=f,Own=lines[3]=="1",Skip=lines[4]=="1"};
     }
     public string Import(string path){
         if(!String.Equals(Path.GetExtension(path),".ini",StringComparison.OrdinalIgnoreCase))
-            throw new FormatException("Выбери файл app.ini из папки iRacing.");
+            throw new FormatException("Select app.ini from the iRacing folder.");
         var file=IRacingCameraImport.Read(path,30,100);
-        if(file.PitchDegrees.HasValue && Math.Abs(file.PitchDegrees.Value)>30)throw new FormatException("Наклон выходит за пределы ±30°. Настрой камеру вручную.");
+        if(file.PitchDegrees.HasValue && Math.Abs(file.PitchDegrees.Value)>30)throw new FormatException("The tilt is outside ±30°. Set up the camera manually.");
         if(!file.HeightCentimetres.HasValue && !file.PitchDegrees.HasValue && !file.VerticalFov.HasValue)
-            throw new FormatException(file.FovOutsideRange?"Вертикальный FOV вне диапазона 30–100°.":"В разделе [View] нет параметров камеры. Выбери другой app.ini.");
+            throw new FormatException(file.FovOutsideRange?"The vertical FOV is outside 30–100°.":"The [View] section has no camera settings. Select another app.ini.");
         Height=file.HeightCentimetres??Height;Pitch=file.PitchDegrees??Pitch;
         Fov=file.VerticalFov??Fov;Own=Own||file.VerticalFov.HasValue;
         var fields=new List<string>();
-        if(!file.HeightCentimetres.HasValue)fields.Add("высота");
-        if(!file.PitchDegrees.HasValue)fields.Add("наклон");
+        if(!file.HeightCentimetres.HasValue)fields.Add("height");
+        if(!file.PitchDegrees.HasValue)fields.Add("tilt");
         if(!file.VerticalFov.HasValue)fields.Add("FOV");
-        if(fields.Count==0)return "Импортировано из iRacing. Наклон рассчитан по положению горизонта.";
-        return "Частичный импорт. Без изменений — "+String.Join(", ",fields)+"."+(file.FovOutsideRange?" FOV вне диапазона 30–100°.":"");
+        if(fields.Count==0)return "Imported from iRacing. Tilt was calculated from the horizon position.";
+        return "Partial import. Unchanged: "+String.Join(", ",fields)+"."+(file.FovOutsideRange?" FOV is outside 30–100°.":"");
     }
     public void Write(MemoryMappedViewAccessor s){
         int seq=s.ReadInt32(0);
@@ -147,7 +147,7 @@ sealed class DesktopLayout {
     public readonly Bounds Center;
     public string Name {get{return !Ready?"":Center.Height==1080?"Full HD":Center.Height==1440?"2K":"4K";}}
     public string Eye {get{return Ready?Center.Width+" × "+Center.Height:"";}}
-    public string Output {get{return !Ready?"":(Center.Width==3840?"11 520":(3*Center.Width).ToString())+" × "+Center.Height;}}
+    public string Output {get{return !Ready?"":(Center.Width==3840?"11520":(3*Center.Width).ToString())+" × "+Center.Height;}}
     public bool SameGroup(DesktopLayout other){
         return other!=null && Ready && other.Ready && Center.Equals(other.Center);
     }
@@ -160,29 +160,29 @@ sealed class DesktopLayout {
             screens.Any(r=>r.Left==c.Right && c.SameRow(r))).Distinct().ToArray();
         if(candidates.Length==0){
             Title=screens.GroupBy(b=>new {b.Width,b.Height}).Any(g=>g.First().Supported && g.Count()>=3)?
-                "Экраны не образуют один ряд":"Три одинаковых экрана не найдены";
-            Info=screens.Length==0?"Не удалось прочитать расположение мониторов.":
-                "В Windows — "+String.Join("  /  ",screens.OrderBy(b=>b.Left).Select(b=>b.Width+"×"+b.Height));
+                "The screens do not form a single row":"Three matching screens not found";
+            Info=screens.Length==0?"Could not read the monitor layout.":
+                "Windows reports "+String.Join("  /  ",screens.OrderBy(b=>b.Left).Select(b=>b.Width+"×"+b.Height));
             return;
         }
         if(game.HasValue){
             Bounds current=game.Value;
             var matching=candidates.Where(c=>c.Member(current)).OrderBy(c=>c.Left==current.Left?0:c.Left<current.Left?1:2).ToArray();
             if(matching.Length==0){
-                Title="Окно игры вне тройки";
-                Info="Перенеси окно Wreckfest 2 на любой из трёх соседних мониторов.";
+                Title="Game window is outside the group";
+                Info="Move the Wreckfest 2 window to any of the three adjacent monitors.";
                 return;
             }
             Center=matching[0];
         }else if(candidates.Length==1)Center=candidates[0];
         else{
-            Title="Есть несколько подходящих троек";
-            Info="Открой игру на центральном мониторе нужной тройки.";
+            Title="Several monitor groups qualify";
+            Info="Open the game on the centre monitor of the group you want.";
             return;
         }
         Ready=true;
-        Title="Три экрана готовы";
-        Info="Каждый экран — "+Eye+". Общее окно — "+Output+".";
+        Title="Three screens ready";
+        Info="Each screen: "+Eye+". Combined window: "+Output+".";
     }
     public static DesktopLayout Read(IntPtr window){
         var screens=new List<Bounds>();
@@ -255,20 +255,20 @@ sealed class GameLink : IDisposable {
         Game.Dispose();
     }
     public static string Explain(string result){
-        if(result.StartsWith("conflict")||result.StartsWith("multiple"))return "В игре уже есть другой мод триплы. Перезапусти игру.";
-        if(result.StartsWith("incompatible read"))return "Файл игры пока недоступен. Повторяю проверку.";
-        if(result.StartsWith("incompatible") || result.Contains("native_resize=1306"))return "Эта сборка игры не прошла проверку совместимости. Мод не включён.";
-        if(result.Contains("native_restore="))return "Не удалось вернуть окно. Перезапусти игру в оконном режиме.";
-        if(result.StartsWith("missing"))return "Не хватает файлов мода. Перезапусти приложение для восстановления.";
-        if(result.Contains("native_resize=1610"))return "Выбери оконный режим в игре и повтори запуск.";
-        if(result=="monitor_layout" || result.Contains("native_resize=50") || result.Contains("module returned error 50"))return "Помести игру на любой экран выбранной тройки и проверь расположение мониторов.";
-        if(result.Contains("native_resize=24")||result.Contains("module returned error 24"))return "Игра не приняла разрешение тройки. Проверь оконный режим и попробуй без DLSS.";
-        if(result.StartsWith("window_size")||result.Contains("native_resize=21"))return "Разверни окно Wreckfest 2 и дождись загрузки игры.";
-        if(result=="busy")return "Дождись завершения предыдущей команды.";
-        if(result.Contains("native_resize=1460")||result.Contains("timed out"))return "Игра долго не отвечает. Дождись загрузки и проверь состояние окна.";
-        if(result.StartsWith("failure") && result.Contains("open game"))return "Открой игру и приложение с одинаковыми правами.";
-        if(result.StartsWith("native_resize="))return "Не удалось развернуть игру. Проверь оконный режим и расположение экранов.";
-        if(result.StartsWith("failure"))return "Команда не выполнена. Проверь оконный режим игры и повтори попытку.";
-        return "Не удаётся проверить игру. Повторяю подключение.";
+        if(result.StartsWith("conflict")||result.StartsWith("multiple"))return "Another triple-screen mod is already loaded in the game. Restart the game.";
+        if(result.StartsWith("incompatible read"))return "The game file is not accessible yet. Checking again.";
+        if(result.StartsWith("incompatible") || result.Contains("native_resize=1306"))return "This game build failed the compatibility check. The mod was not enabled.";
+        if(result.Contains("native_restore="))return "Could not restore the window. Restart the game in windowed mode.";
+        if(result.StartsWith("missing"))return "Mod files are missing. Restart the app to restore them.";
+        if(result.Contains("native_resize=1610"))return "Select windowed mode in the game and try again.";
+        if(result=="monitor_layout" || result.Contains("native_resize=50") || result.Contains("module returned error 50"))return "Move the game to any screen in the selected group and check the monitor layout.";
+        if(result.Contains("native_resize=24")||result.Contains("module returned error 24"))return "The game rejected the combined resolution. Check windowed mode and try without DLSS.";
+        if(result.StartsWith("window_size")||result.Contains("native_resize=21"))return "Restore the Wreckfest 2 window and wait for the game to load.";
+        if(result=="busy")return "Wait for the previous command to finish.";
+        if(result.Contains("native_resize=1460")||result.Contains("timed out"))return "The game is taking too long to respond. Wait for it to load and check its window.";
+        if(result.StartsWith("failure") && result.Contains("open game"))return "Run the game and this app with the same privileges.";
+        if(result.StartsWith("native_resize="))return "Could not expand the game window. Check windowed mode and the screen layout.";
+        if(result.StartsWith("failure"))return "The command failed. Check that the game is in windowed mode and try again.";
+        return "Cannot check the game. Reconnecting.";
     }
 }

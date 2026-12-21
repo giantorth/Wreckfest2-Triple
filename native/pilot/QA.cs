@@ -109,7 +109,7 @@ sealed partial class Pilot {
             new DesktopLayout(qhd[1],rows).SameGroup(local),"two separate triples");
         Assert(!new DesktopLayout(new B(0,0,2560,1440), new B(2561,0,2560,1440),new B(5121,0,2560,1440)).Ready,"gaps");
         ApplyLayout(ready);Update();
-        Assert(T("Title").Text.Contains("4K") && T("Status").Text.Contains("11 520"),"dynamic 4K header");
+        Assert(T("Title").Text.Contains("4K") && T("Status").Text.Contains("11520"),"dynamic 4K header");
         Console.WriteLine("PASS 2K and 4K groups, separate monitor, disjoint rows, gaps, mixed screens and wrong anchor");
         Capture("welcome");Capture("small",662,540);Capture("dpi200",916,714,2);Capture("wide",1440,810);
         Press("Next");Assert(page==1,"camera");Capture("camera");
@@ -138,7 +138,7 @@ sealed partial class Pilot {
         Assert(CanStart && Btn("Quick").IsEnabled && Btn("Quick").Visibility==Visibility.Visible,"quick start in menu without feed");
         Capture("menu-quick");Capture("menu-small",662,480);
         Go(4);
-        Assert(Btn("Next").IsEnabled && Btn("Next").Content.ToString()=="Включить триплу" && CanStart,"dashboard manual without UDP");
+        Assert(Btn("Next").IsEnabled && Btn("Next").Content.ToString()=="Enable Triple" && CanStart,"dashboard manual without UDP");
         Capture("menu-ready");Capture("menu-compact",662,540);
         options.Auto=true;Check("Auto").IsChecked=true;
         link.Accept("loaded wf2-triple-v54-native.dll",profile);Go(3);Assert(CanStart,"module already present but stopped");
@@ -152,17 +152,17 @@ sealed partial class Pilot {
             Assert(Math.Abs(ch.ReadSingle(4)+.08f)<.001f && ch.ReadInt32(16)==1,"camera handshake");
             MenuButtons(ready,ch);
             ch.Write(24,8u);link.Sample();Go(4);
-            Assert(Active && !Drawing && Btn("Next").IsEnabled && Btn("Next").Content.ToString()=="Выключить триплу" && !Btn("Measure").IsEnabled,"menu pending can stop");
+            Assert(Active && !Drawing && Btn("Next").IsEnabled && Btn("Next").Content.ToString()=="Disable Triple" && !Btn("Measure").IsEnabled,"menu pending can stop");
             Capture("menu-wait");
             ch.Write(24,5u);ch.Write(32,101UL);link.Sample();
             Assert(Active && Drawing && !CanStart,"three views");
             Go(4);
-            Assert(T("Sub").Text.Contains("3840") && T("Status").Text.Contains("11 520"),"4K active");
+            Assert(T("Sub").Text.Contains("3840") && T("Status").Text.Contains("11520"),"4K active");
             Capture("active");Capture("compact",662,540);
             sample.Begin(0);sample.Tick(5*hz,true,120);sample.Tick(35*hz,true,1920);
             Update();Capture("sample");
             ApplyLayout(local);Update();
-            Assert(T("Status").Text.Contains("изменилось") && Btn("Next").IsEnabled,"topology change during play");
+            Assert(T("Status").Text.Contains("changed") && Btn("Next").IsEnabled,"topology change during play");
             ch.Write(24,6u);link.Sample();Update();
             ch.Write(24,5u);link.Sample();Update();
             Assert(T("Sub").Text.Contains("2560") && T("Status").Text.Contains("7680"),"QHD after UHD");

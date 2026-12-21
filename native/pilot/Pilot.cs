@@ -25,10 +25,10 @@ using Microsoft.Win32;
 [assembly:System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
 [assembly:System.Reflection.AssemblyProduct("Triple • Wreckfest 2")]
 [assembly:System.Reflection.AssemblyTitle("Triple")]
-[assembly:System.Reflection.AssemblyDescription("Три независимые проекции для Full HD, 2K и 4K")]
+[assembly:System.Reflection.AssemblyDescription("Three independent projections for Full HD, 2K and 4K")]
 
 sealed partial class Pilot {
-    const string ImportHelp="Выбери или перетащи app.ini из папки «Документы\\iRacing». Подойдёт профиль трёх экранов 16:9. Можно настроить вручную.";
+    const string ImportHelp="Select or drag in app.ini from Documents\\iRacing. Use a profile for three 16:9 screens. You can also set the values manually.";
     readonly Window host;
     readonly Bundle package;
     Preferences profile;
@@ -44,10 +44,10 @@ sealed partial class Pilot {
     readonly TextBox[] values=new TextBox[3];
     readonly Button[] tabs=new Button[4];
     readonly decimal[] lo={-50,-30,30},hi={50,30,100};
-    readonly string[] labels={"Высота, см","Наклон, °","FOV, °"};
-    readonly string[] navigation={"Экраны","Камера","Игра","Трипла"};
-    readonly string[] titles={"Три экрана","Камера и FOV","Запуск игры","Запуск триплы","Управление"};
-    readonly string[] subtitles={"Full HD, 2K или 4K на каждом мониторе","Одна настройка для всех трёх камер","Оконный режим, DLSS и генерация кадров","Вручную в меню или автоматически на трассе","Автоопределение Full HD, 2K и 4K"};
+    readonly string[] labels={"Height, cm","Tilt, °","FOV, °"};
+    readonly string[] navigation={"Screens","Camera","Game","Triple"};
+    readonly string[] titles={"Three screens","Camera and FOV","Start the game","Enable Triple","Controls"};
+    readonly string[] subtitles={"Full HD, 2K or 4K on each monitor","One setting for all three cameras","Windowed mode, DLSS and frame generation","Manually in the menu or automatically on track","Automatic detection of Full HD, 2K and 4K"};
     [DllImport("user32.dll")]static extern bool SetForegroundWindow(IntPtr window);
     T El<T>(string id) where T:FrameworkElement {return (T)host.FindName(id);}
     Button Btn(string name){return El<Button>(name);}
@@ -59,7 +59,7 @@ sealed partial class Pilot {
     bool Active {get{return link!=null && link.Active;}}
     bool Drawing {get{return link!=null && link.Drawing;}}
     bool RacePage {get{return page==3||page==4;}}
-    static string Num(decimal n){return n.ToString("0.#",CultureInfo.GetCultureInfo("ru-RU"));}
+    static string Num(decimal n){return n.ToString("0.#",CultureInfo.InvariantCulture);}
     void AddLine(string group,int index,string body){
         var dock=new DockPanel{Margin=new Thickness(0,14,0,0)};
         dock.Children.Add(new TextBlock{Text=index.ToString("00"),Foreground=Red,FontSize=15,FontFamily=new FontFamily("Consolas"),Width=35,Margin=new Thickness(0,4,0,0)});
@@ -74,7 +74,7 @@ sealed partial class Pilot {
         foreach(int s in new[]{-1,1}){
             int dir=s;
             Button step=new Button{Content=dir<0?"−":"+",FontSize=20,Padding=new Thickness(0),Width=42,Height=42,Background=Brushes.White};
-            AutomationProperties.SetName(step,(dir<0?"Уменьшить — ":"Увеличить — ")+labels[i]);
+            AutomationProperties.SetName(step,(dir<0?"Decrease — ":"Increase — ")+labels[i]);
             DockPanel.SetDock(step,dir<0?Dock.Left:Dock.Right);
             step.Click+=(sender,e)=>Adjust(i,dir);
             row.Children.Add(step);
@@ -82,7 +82,7 @@ sealed partial class Pilot {
         var input=new TextBox{FontFamily=new FontFamily("Segoe UI"),FontSize=18,FontWeight=FontWeights.SemiBold,
             Background=Brushes.Transparent,TextAlignment=TextAlignment.Center,VerticalContentAlignment=VerticalAlignment.Center,
             BorderThickness=new Thickness(0,0,0,2),BorderBrush=Brushes.Transparent,
-            ToolTip=String.Format("От {0} до {1}. Стрелки вверх и вниз меняют значение.",lo[i],hi[i])};
+            ToolTip=String.Format("From {0} to {1}. The up and down arrows change the value.",lo[i],hi[i])};
         AutomationProperties.SetName(input,labels[i]);
         values[i]=input;
         input.GotKeyboardFocus+=(s,e)=>{input.BorderBrush=Red;input.SelectAll();};
@@ -102,7 +102,7 @@ sealed partial class Pilot {
         decimal value;
         if(!Decimal.TryParse(values[i].Text.Replace(',','.'),NumberStyles.AllowDecimalPoint|NumberStyles.AllowLeadingSign,CultureInfo.InvariantCulture,out value)||
             value<lo[i] || value>hi[i]){
-            Info(labels[i]+" — введи от "+lo[i]+" до "+hi[i]+". Сохранено прежнее значение.");
+            Info(labels[i]+": enter a value from "+lo[i]+" to "+hi[i]+". The previous value was kept.");
             SyncFields();return;
         }
         Set(i,Math.Round(value,1,MidpointRounding.AwayFromZero));
@@ -127,7 +127,7 @@ sealed partial class Pilot {
         if(link!=null)link.Write(profile);
         Update();
         try{profile.Save(package.Root);}
-        catch(Exception){Info("Не удалось сохранить профиль в папке приложения. Проверь доступ к LocalAppData.");}
+        catch(Exception){Info("Could not save the profile in the app folder. Check access to LocalAppData.");}
     }
     void Info(string text){
         T("Info").Foreground=Error;
@@ -135,16 +135,16 @@ sealed partial class Pilot {
     }
     void ImportFile(string path){
         if(commanding)return;
-        T("Hint").Text="Текущие параметры сохранены. Выбери другой файл или настрой камеру вручную.";
+        T("Hint").Text="Your current settings were kept. Select another file or set up the camera manually.";
         T("Hint").Foreground=Dim;
         try{
             T("Hint").Text=profile.Import(path);
             T("Hint").Foreground=Ok;Info("");SyncFields();Persist();
         }catch(FormatException ex){Info(ex.Message);}
-         catch(Exception){Info("Не удалось прочитать файл. Выбери доступную копию app.ini.");}
+         catch(Exception){Info("Could not read the file. Select an accessible copy of app.ini.");}
     }
     void Pick(){
-        var dlg=new OpenFileDialog{Title="Импорт камеры из iRacing",FileName="app.ini",Filter="Файлы iRacing (*.ini)|*.ini",CheckFileExists=true};
+        var dlg=new OpenFileDialog{Title="Import camera from iRacing",FileName="app.ini",Filter="iRacing files (*.ini)|*.ini",CheckFileExists=true};
         string docs=Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
         string dir=Path.Combine(docs,"iRacing");dlg.InitialDirectory=Directory.Exists(dir)?dir:docs;
         if(dlg.ShowDialog(host)==true)ImportFile(dlg.FileName);
@@ -166,8 +166,8 @@ sealed partial class Pilot {
         El<StackPanel>("Race").Visibility=Show(page==3);
         El<StackPanel>("Controls").Visibility=Show(page!=2);
         binding=false;ShowBinding();
-        T("Kicker").Text=page==4?"ПАНЕЛЬ ТРИПЛЫ":"НАСТРОЙКА  /  0"+(page+1)+" ИЗ 04";
-        Btn("Skip").Content=page==4?"Открыть обучение":"Пропустить обучение";
+        T("Kicker").Text=page==4?"TRIPLE PANEL":"SETUP  /  0"+(page+1)+" OF 04";
+        Btn("Skip").Content=page==4?"Open tutorial":"Skip tutorial";
         if(page==0)Scan();
         El<ScrollViewer>("Scroll").ScrollToHome();
         var body=El<StackPanel>("Page");
@@ -197,8 +197,8 @@ sealed partial class Pilot {
         T("LayoutTitle").Foreground=layout.Ready?Ok:Error;
     }
     void UpdateHeader(DesktopLayout target){
-        T("Title").Text=page==0 && target.Ready?"Три экрана в "+target.Name:titles[page];
-        T("Sub").Text=page==0 && target.Ready?target.Eye+" на каждом мониторе":
+        T("Title").Text=page==0 && target.Ready?"Three "+target.Name+" screens":titles[page];
+        T("Sub").Text=page==0 && target.Ready?target.Eye+" on each monitor":
             page==4 && target.Ready?"3 × "+target.Eye+"   /   "+target.Output:subtitles[page];
     }
     void ToggleGuide(){
@@ -244,23 +244,23 @@ sealed partial class Pilot {
             tab.Click+=(s,e)=>Go(n);El<StackPanel>("Steps").Children.Add(tab);
         }
         for(int i=0;i<3;i++)BuildEditor(i);
-        AddLine("Game",1,"Запусти игру кнопкой внизу или открой её в Steam. Дождись главного меню.");
-        AddLine("Game",2,"Выбери оконный режим на одном из трёх экранов. Оставь штатную триплу и разделённый экран выключенными.");
-        AddLine("Game",3,"Выбери режим DLSS и генерации кадров, если они доступны. Примени настройки. Перед сменой графики выключай триплу.");
-        AddLine("Race",1,"В меню игры или в лобби вернись в панель через Alt + Tab и нажми «Включить триплу». Она останется включённой между заездами.");
-        AddLine("Race",2,"Для автоматического включения оставь панель открытой и выйди на трассу. В сетевой игре учитывай правила сервера.");
-        AddLine("Race",3,"В кабине открой оверлей и настрой камеру стрелками. Enter сохраняет изменения, Esc отменяет.");
-        try{profile=Preferences.Load(b.Root);}catch{profile=new Preferences();Info("Профиль не прочитан. Используются исходные настройки.");}
+        AddLine("Game",1,"Start the game with the button below or open it in Steam. Wait for the main menu.");
+        AddLine("Game",2,"Select windowed mode on one of the three screens. Leave the game's own triple-screen and split-screen modes disabled.");
+        AddLine("Game",3,"Choose DLSS and frame generation modes if available. Apply the settings. Disable Triple before changing graphics settings.");
+        AddLine("Race",1,"From the game menu or lobby, return to the panel with Alt + Tab and click Enable Triple. It stays on between races.");
+        AddLine("Race",2,"For automatic activation, keep the panel open and go out on track. Follow the server rules when playing online.");
+        AddLine("Race",3,"In the cockpit, open the overlay and adjust the camera with the arrow keys. Enter saves the changes, Esc cancels them.");
+        try{profile=Preferences.Load(b.Root);}catch{profile=new Preferences();Info("Could not read the profile. Default settings are in use.");}
         SyncFields();T("Hint").Text=ImportHelp;
         Btn("Skip").Click+=(s,e)=>ToggleGuide();
         Btn("Scan").Click+=(s,e)=>{Scan();Update();};
         Btn("Reset").Click+=(s,e)=>{profile=new Preferences{Skip=profile.Skip};Info("");SyncFields();Persist();T("Hint").Text=ImportHelp;T("Hint").Foreground=Dim;};
         Btn("Import").Click+=(s,e)=>Pick();
         Btn("Measure").Click+=(s,e)=>{
-            if(sample.Running)sample.Abort("Замер отменён");
+            if(sample.Running)sample.Abort("Measurement cancelled");
             else if(Drawing && link.Alive){
                 sample.Begin(Stopwatch.GetTimestamp(),(sessionLayout??layout).Output);
-                try{link.Game.Refresh();SetForegroundWindow(link.Game.MainWindowHandle);}catch{sample.Abort("Игра закрылась");}
+                try{link.Game.Refresh();SetForegroundWindow(link.Game.MainWindowHandle);}catch{sample.Abort("The game closed");}
             }
             Update();
         };
@@ -275,7 +275,7 @@ sealed partial class Pilot {
             var files=e.Data.GetData(DataFormats.FileDrop) as string[];
             if(commanding || files==null)return;
             if(page!=1 && page!=4)Go(1);
-            if(files.Length==1)ImportFile(files[0]);else Info("Перетащи один файл app.ini.");
+            if(files.Length==1)ImportFile(files[0]);else Info("Drag in a single app.ini file.");
         };
         host.Closing+=OnClosing;
         InitControls();
@@ -289,7 +289,7 @@ sealed partial class Pilot {
     void Release(){
         ReleaseKeys();
         if(feed!=null)feed.Gate.Reset();
-        if(sample.Running)sample.Abort("Игра закрылась");
+        if(sample.Running)sample.Abort("The game closed");
         if(link!=null){link.Dispose();link=null;}
         sessionLayout=null;Scan();
         actionError="";notice="";
@@ -308,58 +308,58 @@ sealed partial class Pilot {
         bool changing=commanding;
         El<Border>("TestRow").Visibility=Show(page==4 && (active||sample.Results.Count>0));
         Btn("Measure").IsEnabled=Drawing || sample.Running;
-        Btn("Measure").Content=sample.Running?"Отменить":"Замерить 30 с";
+        Btn("Measure").Content=sample.Running?"Cancel":"Measure 30 s";
         T("SampleLabel").Text=sample.Label;
-        T("SampleHint").Text=sample.Running?"FPS с генерацией запиши отдельно со счётчика NVIDIA.":Drawing?"Замер начнётся через 5 секунд после нажатия.":"Результаты доступны в отчёте до закрытия панели.";
-        string label=Drawing?"Трипла включена":active?"Трипла подключена":usable?"Игра запущена":running?"Проверка игры":waiting?"Запуск Steam":"Игра закрыта";
+        T("SampleHint").Text=sample.Running?"Note the FPS with frame generation separately from the NVIDIA counter.":Drawing?"Measurement starts 5 seconds after you click.":"Results stay in the report until you close the panel.";
+        string label=Drawing?"Triple enabled":active?"Triple connected":usable?"Game running":running?"Checking game":waiting?"Starting Steam":"Game closed";
         T("GameLabel").Text=label;
         El<System.Windows.Shapes.Ellipse>("Light").Fill=usable?Green:Pale;
         Btn("Skip").IsEnabled=!changing;
         El<StackPanel>("Steps").IsEnabled=!changing;
         El<StackPanel>("Page").IsEnabled=!changing;
         Btn("Back").Visibility=Show(page!=0);
-        Btn("Back").Content=page==4?"Скопировать отчёт":"Назад";
+        Btn("Back").Content=page==4?"Copy report":"Back";
         Btn("Back").IsEnabled=!changing;
         Btn("Quick").Visibility=Show(page==0 && (active || usable));
-        Btn("Quick").Content=active?"Выключить триплу":"Включить триплу";
+        Btn("Quick").Content=active?"Disable Triple":"Enable Triple";
         Btn("Quick").IsEnabled=!changing && (active || CanStart);
         Btn("Next").Content=changing?notice:
-            page==0?"Настроить камеру":page==1?"К запуску игры":active?"Выключить триплу":
-            !running?waiting?"Запускаю…":"Запустить игру":page==2?"К трипле":"Включить триплу";
+            page==0?"Set up camera":page==1?"Continue to game":active?"Disable Triple":
+            !running?waiting?"Starting…":"Start game":page==2?"Continue to Triple":"Enable Triple";
         Btn("Next").IsEnabled=!changing && (page<2 || active || (!running && !ambiguous && !waiting && installError.Length==0) ||
             (page==2 && usable) || (race && CanStart));
-        string status=page==0?"Окно "+layout.Output:page==1?"Параметры камеры":!running?"Ожидание игры":"Проверяю игру…";
-        string detail=page==0?"Дальше — импорт из iRacing или ручная настройка.":page==1?
-            (profile.Own?"Высота, наклон и FOV общие для трёх видов.":"Сейчас угол обзора задаёт игра."):
-            waiting?"Жду окно Wreckfest 2.":"Открой игру через Steam в оконном режиме.";
+        string status=page==0?"Window "+layout.Output:page==1?"Camera settings":!running?"Waiting for the game":"Checking the game…";
+        string detail=page==0?"Next: import from iRacing or set up manually.":page==1?
+            (profile.Own?"Height, tilt and FOV are shared by all three views.":"The game currently controls the field of view."):
+            waiting?"Waiting for the Wreckfest 2 window.":"Open the game through Steam in windowed mode.";
         bool warning=false;
         if(page>=2 && usable){
-            status=page==2?"Игра найдена":"Можно включить уже в меню";
-            detail=page==2?"Примени настройки графики и переходи к трипле.":"Окно игры займёт все три экрана.";
+            status=page==2?"Game found":"Ready to enable from the menu";
+            detail=page==2?"Apply your graphics settings, then continue to Triple.":"The game window will span all three screens.";
             UpdateAutoStatus(ref status,ref detail);
         }
-        if(page==0 && CanStart)detail="Можно включить триплу прямо в меню игры.";
+        if(page==0 && CanStart)detail="You can enable Triple right from the game menu.";
         if(page>=2 && !layout.Ready && !active){
             status=layout.Title;detail=layout.Info;warning=true;
         }
-        if(page==0 && !layout.Ready){status="Можно продолжить настройку";detail="Для включения нужны три экрана Full HD, 2K или 4K.";}
+        if(page==0 && !layout.Ready){status="You can continue the setup";detail="Triple needs three Full HD, 2K or 4K screens.";}
         if(!running && !layout.Ready && page>=2 && !ambiguous){
-            status="Выбор экранов";detail="Открой игру на центральном экране нужной тройки.";
+            status="Screen selection";detail="Open the game on the centre screen of the group you want.";
         }
         if(active){
-            status=Drawing?"Три вида · "+target.Output:link.State==8?"Трипла включена":"Подготовка трёх камер…";
-            detail=Drawing?(link.Rate>0?String.Format("Сцена ≈ {0:0.0} FPS без сгенерированных кадров.",link.Rate):"Проверяю частоту кадров сцены…"):
-                "Три вида появятся, когда игра загрузит камеру.";
+            status=Drawing?"Three views · "+target.Output:link.State==8?"Triple enabled":"Preparing three cameras…";
+            detail=Drawing?(link.Rate>0?String.Format("Scene ≈ {0:0.0} FPS excluding generated frames.",link.Rate):"Checking the scene frame rate…"):
+                "The three views appear once the game loads a camera.";
             if(!layout.SameGroup(sessionLayout)){
-                status="Расположение экранов изменилось";detail="Отключи триплу и запусти её снова для нового разрешения.";warning=true;
+                status="The screen layout changed";detail="Disable Triple and enable it again for the new resolution.";warning=true;
             }
-            if(link.Error!=0 || link.State==9){warning=true;status="Ошибка рендера";detail="Выключи триплу и перезапусти игру. Попробуй без DLSS и генерации.";}
+            if(link.Error!=0 || link.State==9){warning=true;status="Rendering error";detail="Disable Triple and restart the game. Try without DLSS and frame generation.";}
         }
-        if(ambiguous){warning=true;status="Открыто несколько копий игры";detail="Оставь один процесс Wreckfest 2.";}
-        if(running && !usable && link.Problem!=""){warning=true;status="Игра не готова";detail=link.Problem;}
-        if(installError!=""){warning=true;status="Ошибка подготовки";detail=installError;}
-        if(actionError!=""){warning=true;status="Проверь подключение";detail=actionError;}
-        if(changing){warning=false;status=notice;detail="Дождись ответа игры.";}
+        if(ambiguous){warning=true;status="Several copies of the game are open";detail="Keep only one Wreckfest 2 process running.";}
+        if(running && !usable && link.Problem!=""){warning=true;status="Game not ready";detail=link.Problem;}
+        if(installError!=""){warning=true;status="Setup error";detail=installError;}
+        if(actionError!=""){warning=true;status="Check the connection";detail=actionError;}
+        if(changing){warning=false;status=notice;detail="Wait for the game to respond.";}
         T("Status").Foreground=warning?Error:Drawing?Ok:Black;
         T("Status").Text=status;T("Detail").Text=detail;
     }
@@ -386,7 +386,7 @@ sealed partial class Pilot {
                 current.Accept(result,profile);current.Checked=Stopwatch.GetTimestamp();
             }else current.Sample();
         }catch(Exception){
-            if(link!=null){link.Compatible=false;link.Loaded=false;link.Problem="Не удалось проверить игру. Повторяю подключение.";}
+            if(link!=null){link.Compatible=false;link.Loaded=false;link.Problem="Could not check the game. Reconnecting.";}
         }finally{
             polling=false;
             if(!closed){
@@ -401,7 +401,7 @@ sealed partial class Pilot {
         try{
             Process.Start(new ProcessStartInfo("steam://rungameid/1203190"){UseShellExecute=true});
             launchTime=DateTime.UtcNow;launched=true;actionError="";
-        }catch(Exception){actionError="Не удалось открыть Steam. Запусти Wreckfest 2 вручную.";}
+        }catch(Exception){actionError="Could not open Steam. Start Wreckfest 2 manually.";}
         Update();
     }
     async Task Next(){
@@ -421,10 +421,10 @@ sealed partial class Pilot {
         }
         NoteCommand(start,automatic);
         var session=link;
-        if(!start && sample.Running)sample.Abort("Трипла отключена");
+        if(!start && sample.Running)sample.Abort("Triple disabled");
         if(!session.Alive){Release();Update();return;}
         actionError="";commanding=true;
-        notice=start?"Включаю триплу…":"Возвращаю окно…";Update();
+        notice=start?"Enabling Triple…":"Restoring window…";Update();
         try{
 #if !QA
             if(start && !automatic){
@@ -439,13 +439,13 @@ sealed partial class Pilot {
                 actionError=GameLink.Explain(result);
                 if(result.Contains("timed out")){
                     session.Blocked=true;session.Compatible=false;
-                    actionError="Нет ответа от игры. Перед повторным включением перезапусти Wreckfest 2.";
+                    actionError="No response from the game. Restart Wreckfest 2 before enabling Triple again.";
                 }
             }else{
                 session.Loaded=true;
             }
             session.Sample();
-        }catch(Exception){actionError="Проверь, что игра запущена и доступны файлы приложения.";}
+        }catch(Exception){actionError="Check that the game is running and the app files are accessible.";}
         finally{
             commanding=false;
             if(link!=null){link.Checked=0;link.Loaded=false;}
@@ -459,25 +459,25 @@ sealed partial class Pilot {
     void CopyReport(){
         var target=sessionLayout??layout;
         var text="Wreckfest 2 · Triple\r\n"+target.Title+" · "+target.Info+"\r\n"+
-            String.Format("Высота {0} см, наклон {1}°, FOV {2}\r\n",Num(profile.Height),Num(profile.Pitch),profile.Own?Num(profile.Fov)+"°":"игровой")+
+            String.Format("Height {0} cm, tilt {1}°, FOV {2}\r\n",Num(profile.Height),Num(profile.Pitch),profile.Own?Num(profile.Fov)+"°":"set by game")+
             T("Status").Text+" · "+T("Detail").Text;
-        if(link!=null)text+=String.Format("\r\nСостояние {0}, код 0x{1:X8}, кадров сцены {2}",link.State,link.Error,link.Frames);
-        if(Drawing)text+=String.Format(", текущий FOV {0:0.#}°",link.Lens);
-        if(sample.Results.Count>0)text+="\r\nКадры сцены измерены до генерации.";
+        if(link!=null)text+=String.Format("\r\nState {0}, code 0x{1:X8}, scene frames {2}",link.State,link.Error,link.Frames);
+        if(Drawing)text+=String.Format(", current FOV {0:0.#}°",link.Lens);
+        if(sample.Results.Count>0)text+="\r\nScene frames were measured before frame generation.";
         foreach(var result in sample.Results)text+="\r\n"+result;
-        text+="\r\nДопиши трассу, видеокарту, режим DLSS, генерацию и FPS вывода из счётчика NVIDIA для каждого замера.";
-        try{Clipboard.SetText(text);Info("Отчёт скопирован. Добавь режим DLSS и FPS со счётчика NVIDIA.");T("Info").Foreground=Ok;}
-        catch(Exception){Info("Не удалось скопировать отчёт. Повтори попытку.");}
+        text+="\r\nFor each run, add the track, GPU, DLSS mode, frame generation setting and displayed FPS from the NVIDIA counter.";
+        try{Clipboard.SetText(text);Info("Report copied. Add the DLSS mode and the FPS from the NVIDIA counter.");T("Info").Foreground=Ok;}
+        catch(Exception){Info("Could not copy the report. Try again.");}
     }
     void OnClosing(object sender,CancelEventArgs e){
         if(commanding){e.Cancel=true;return;}
         if(!Active || link==null || !link.Alive)return;
-        e.Cancel=MessageBox.Show(host,"Трипла останется включённой до выхода из игры. Чтобы вернуть обычное окно сейчас, нажми «Нет» и выключи триплу в панели. Закрыть панель?",
+        e.Cancel=MessageBox.Show(host,"Triple stays enabled until you exit the game. To restore the normal window now, click No and disable Triple in the panel. Close the panel?",
             "Triple",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes;
     }
     void Start(){
         try{package.Prepare();}
-        catch(Exception){installError="Не удалось подготовить компоненты в LocalAppData. Проверь доступ к папке и перезапусти приложение.";}
+        catch(Exception){installError="Could not prepare the components in LocalAppData. Check access to the folder and restart the app.";}
         Update();SystemEvents.DisplaySettingsChanged+=OnDisplays;
         host.Loaded+=async (s,e)=>{if(installError=="")EnableControls();timer.Start();await Poll();};
         host.ContentRendered+=(s,e)=>{if(host.IsActive){if(page==0)Btn("Next").Focus();else Btn("Import").Focus();}};
@@ -491,12 +491,12 @@ sealed partial class Pilot {
         try{
             bool first;
             using(var mutex=new Mutex(true,@"Local\WF2TripleCameraPanel",out first)){
-                if(!first){MessageBox.Show("Уже открыта панель триплы. Вернись к ней через Alt + Tab.","Triple");return;}
+                if(!first){MessageBox.Show("The Triple panel is already open. Return to it with Alt + Tab.","Triple");return;}
                 string root=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"WF2Triple","Universal");
                 new Application();
                 new Pilot(new Bundle(root)).Start();
             }
-        }catch(Exception ex){MessageBox.Show("Не удалось открыть панель. "+ex.Message,"Triple",MessageBoxButton.OK,MessageBoxImage.Error);}
+        }catch(Exception ex){MessageBox.Show("Could not open the panel. "+ex.Message,"Triple",MessageBoxButton.OK,MessageBoxImage.Error);}
     }
 #endif
 }

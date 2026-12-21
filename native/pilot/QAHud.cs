@@ -134,7 +134,7 @@ sealed partial class Pilot {
         NoteCommand(false,false);link.State=0;g.Reset();
         long now=clock.ElapsedMilliseconds;
         g.Packet(lobby,1218,now-500);g.Packet(lobby,1218,now);Update();
-        Assert(T("Status").Text.Contains("лобби") && Btn("Next").IsEnabled,"lobby UI");Capture("lobby-ready");
+        Assert(T("Status").Text.Contains("lobby") && Btn("Next").IsEnabled,"lobby UI");Capture("lobby-ready");
         g.Reset();
         g.Packet(race,1218,100);g.Packet(race,1218,500);
         Assert(CanStart && Decide(500)==RaceAction.Enable,"telemetry start without manual confirmation");

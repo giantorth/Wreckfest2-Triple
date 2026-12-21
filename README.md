@@ -1,134 +1,137 @@
 # Wreckfest 2 Triple
 
-**Три монитора, три проекции, одно окно игры.** Неофициальный мод для Wreckfest 2 на Windows x64. Работает без NVIDIA Surround и не меняет настройки мониторов в Windows.
+**Three monitors, three projections, one game window.** An unofficial Windows x64 mod for Wreckfest 2. It works without NVIDIA Surround and leaves Windows display settings unchanged. This fork translates the control panel and in-game overlay into English.
 
-[**Скачать для Windows x64 ↓**](https://github.com/miva-spec/Wreckfest2-Triple/releases/download/v0.1.0-alpha.1/Wreckfest2-Triple-v0.1.0-alpha.1-win-x64.zip) · [Описание релиза](https://github.com/miva-spec/Wreckfest2-Triple/releases/tag/v0.1.0-alpha.1) · [Замеры FPS](#замеры-fps-на-трёх-мониторах) · [English](README.en.md)
+[**Original Russian build for Windows x64 ↓**](https://github.com/miva-spec/Wreckfest2-Triple/releases/download/v0.1.0-alpha.1/Wreckfest2-Triple-v0.1.0-alpha.1-win-x64.zip) · [Original release notes](https://github.com/miva-spec/Wreckfest2-Triple/releases/tag/v0.1.0-alpha.1) · [Benchmarks](#triple-screen-benchmarks) · [Русский](README.ru.md)
+
+> [!IMPORTANT]
+> The upstream download still has a Russian interface. To get the English interface, [build this fork from source](#contributing). The screenshots below also show the original Russian interface.
 
 > [!WARNING]
-> **Ранняя альфа-версия · 0.1.0-alpha.1**
+> **Early alpha · 0.1.0-alpha.1**
 >
-> Возможны баги, графические артефакты и искажения на стыках экранов. Дым и метки могут смещаться, отдельные объекты — исчезать. После смены трассы возможны ошибки пропорций, просадки FPS и зависания. Перед сетевой гонкой проверь сборку в одиночном заезде.
+> Expect bugs, visual artifacts, distorted seams, misplaced smoke or markers, missing objects, frame drops and occasional freezes. Switching tracks can affect the aspect ratio. Test in single player before joining a race online.
 
-![Панель Triple с настройками высоты камеры, наклона горизонта и вертикального FOV](panel.png)
+![Triple camera controls and monitor detection](panel.png)
 
-## Первый запуск
+## Quick start
 
 > [!TIP]
-> **Уже настроил триплу в iRacing?** Нажми **«Импорт app.ini»** и выбери `Документы\iRacing\app.ini` или просто перетащи файл в окно мода.
+> **Already set up triple screens in iRacing?** Click **Import app.ini** and select `Documents\iRacing\app.ini`, or drag the file into the mod window.
 >
-> Мод перенесёт высоту посадки, рассчитает наклон камеры по положению горизонта и пересчитает общий угол обзора в вертикальный FOV для каждого из трёх экранов 16:9. Файл iRacing останется без изменений.
+> The mod imports your seat height, calculates camera pitch from the horizon position and converts the total horizontal FOV to a vertical FOV for each of the three 16:9 displays. Your iRacing file stays unchanged.
 
-1. Распакуй скачанный ZIP и открой `Wreckfest2-Triple.exe`. Нужны Windows x64, .NET Framework 4.8 и Wreckfest 2 в Steam. EXE без цифровой подписи.
-2. Проверь схему экранов в панели. Три одинаковых по разрешению монитора должны стоять в один ряд без зазоров, с общим верхним краем. Дополнительный экран можно оставить подключённым.
-3. Импортируй настройки камеры из iRacing или задай их вручную. Кнопка **«Пропустить обучение»** сразу открывает панель.
-4. Запусти игру в **оконном режиме** на одном из трёх мониторов. Оставь штатную триплу и разделённый экран выключенными. Выбери нужные настройки DLSS и генерации кадров до подключения мода.
-5. В меню, лобби или заезде нажми **Alt + Tab** и выбери **«Включить триплу»**. Пауза не нужна. Как только игра загрузит подходящую камеру, появятся три вида. При ручном запуске трипла останется включённой между гонками.
+1. [Build](#contributing) and open `Wreckfest2-Triple.exe`. You need Windows x64, .NET Framework 4.8 and the Steam version of Wreckfest 2. The executable is unsigned.
+2. Check that the three displays have the same resolution and form a continuous horizontal row with aligned top edges. An extra monitor outside the group is fine.
+3. Import your iRacing camera settings or adjust the camera manually. **Skip tutorial** takes you straight to the panel.
+4. Start Wreckfest 2 in **Windowed** mode on one of the three displays. Leave the game's own triple-screen and split-screen modes disabled. Set DLSS and Frame Generation before enabling the mod.
+5. From the menu, lobby or race, use **Alt + Tab** to open the panel and select **Enable Triple**. No pause is required. The three views appear once the game supplies a compatible camera. Manual activation persists between events.
 
-Чтобы вернуть обычное окно, нажми **«Выключить триплу»**. Сделай это перед сменой графики или разрешения. Полностью выгрузить модуль можно выходом из игры.
+Select **Disable Triple** to restore the normal game window before changing graphics settings or resolution. Exit the game to unload the module completely.
 
-## Разрешения
+## Display modes
 
-Панель выбирает тройку по расположению окна игры. Если подходят несколько групп, помести игру на центральный экран нужной тройки.
+The panel chooses three monitors based on the position of the game window. If several groups qualify, move the window to the centre monitor of the group you want.
 
-| На один экран | Общее окно | Проверка |
+| Per monitor | Game window | Test coverage |
 | --- | --- | --- |
-| Full HD · 1920 × 1080 | 5760 × 1080 | Тестовая конфигурация |
-| QHD · 2560 × 1440 | 7680 × 1440 | Проверено на трёх мониторах |
-| 4K UHD · 3840 × 2160 | 11520 × 2160 | Тестовая конфигурация |
+| Full HD · 1920 × 1080 | 5760 × 1080 | Simulated setup |
+| QHD · 2560 × 1440 | 7680 × 1440 | Physical triple-monitor setup |
+| 4K UHD · 3840 × 2160 | 11520 × 2160 | Simulated setup |
 
-Сборка проверялась с Wreckfest 2 `0.384756` (Steam Build `27407152`). После обновления игры мод может временно перестать подключаться. Производительность зависит от трассы, количества машин и видеокарты.
+Tested with Wreckfest 2 `0.384756`, Steam Build `27407152`. A game update may break compatibility. Frame rates vary with hardware, track and grid size.
 
-## Замеры FPS на трёх мониторах
+## Triple-screen benchmarks
 
-**Три MSI MAG по 2560 × 1440, 180 Гц каждый.** Окно игры занимает 7680 × 1440 в обоих режимах. С DLSS это разрешение вывода.
+**Three MSI MAG displays, each at 2560 × 1440 and 180 Hz.** The game window spans 7680 × 1440 in both modes. With DLSS, this is the output resolution.
 
-- **Видеокарта** — NVIDIA GeForce RTX 5080, 16 ГБ. Драйвер 621.24.
-- **Процессор и память** — AMD Ryzen 9 9950X3D, 64 ГБ DDR5-6000 (2 × 32 ГБ).
-- **Плата и ОС** — ASUS ROG Strix X870E-H Gaming WiFi7, Windows 11 Pro.
+- **GPU** — NVIDIA GeForce RTX 5080, 16 GB. Driver 621.24.
+- **CPU and RAM** — AMD Ryzen 9 9950X3D, 64 GB DDR5-6000 (2 × 32 GB).
+- **Motherboard and OS** — ASUS ROG Strix X870E-H Gaming WiFi7, Windows 11 Pro.
 
-| Режим | Эпизод | Длительность | FPS вывода¹ | FPS сцены² |
+| Mode | Scene | Duration | Displayed FPS¹ | Scene FPS² |
 | --- | --- | ---: | ---: | ---: |
-| Без DLSS и генерации | Skogland, старт | 29,9 с | **65,0** | — |
-| Без DLSS и генерации | Dalsbanen, закат | 29,9 с | **57,9** | — |
-| Без DLSS и генерации | Hogtown, дерби | 31,9 с | **43,8** | — |
-| DLSS Quality + FG 1 | Замер 1 | 16 с | — | **87,6** |
-| DLSS Quality + FG 1 | Замер 2 | 30 с | — | **107,7** |
+| DLSS and FG off | Skogland, start | 29.9 s | **65.0** | — |
+| DLSS and FG off | Dalsbanen, sunset | 29.9 s | **57.9** | — |
+| DLSS and FG off | Hogtown, derby | 31.9 s | **43.8** | — |
+| DLSS Quality + FG 1 | Run 1 | 16 s | — | **87.6** |
+| DLSS Quality + FG 1 | Run 2 | 30 s | — | **107.7** |
 
-¹ Средний FPS вывода по интервалам между показанными кадрами в PresentMon. В этих трёх эпизодах пропущенных кадров в журнале нет.
+¹ Average displayed FPS based on PresentMon display intervals. PresentMon recorded zero dropped frames in these three captures.
 
-² Счётчик мода измеряет FPS сцены **до генерации кадров**. FG 1 — значение Frame Generation в меню игры. Для этих замеров частота вывода с учётом сгенерированных кадров не подтверждена. Прочерк означает, что показатель не измерен или не подтверждён.
+² The mod counts scene frames **before frame generation**. FG 1 is the Frame Generation setting shown in the game menu. The final display rate including generated frames was not verified in these runs. A dash means the metric was unmeasured or unverified.
 
 > [!NOTE]
-> Это разные заезды и сборки мода. По ним нельзя вычислить процент прироста от DLSS или генерации. На стартах и в дерби было 24 машины, вид из кабины. В двух замерах с DLSS трасса не записана.
+> The runs used different scenes and mod builds. They cannot establish a percentage gain from DLSS or frame generation. The starts and derby used a 24-car grid and cockpit view. The two DLSS logs do not identify the track.
 
 <details>
-<summary><strong>Настройки графики, камеры и условия замеров</strong></summary>
+<summary><strong>Graphics, camera and test conditions</strong></summary>
 
-| Параметр | Без DLSS и генерации | DLSS Quality + FG 1 |
+| Setting | DLSS and FG off | DLSS Quality + FG 1 |
 | --- | --- | --- |
-| Модуль рендера | v52 | v54 |
-| VSync | Вкл. | Выкл. |
-| Вертикальный FOV | 36° | 36°³ |
-| Высота посадки | −8 см | −7,5 см³ |
-| Наклон камеры | +6° | +4,5°³ |
+| Renderer | v52 | v54 |
+| VSync | On | Off |
+| Vertical FOV | 36° | 36°³ |
+| Seat height | −8 cm | −7.5 cm³ |
+| Camera pitch | +6° | +4.5°³ |
 
-³ Параметры камеры записаны для 30-секундного замера с DLSS. Для 16-секундного замера отдельного снимка настроек нет.
+³ The 30-second DLSS run includes a record of the camera settings. There is no separate settings snapshot for the 16-second run.
 
-В конфигурации игры сохранены два профиля. Выбор профиля для трёх экранов оставлен в автоматическом режиме. В журнале нет данных о том, какой профиль движок применил в каждом эпизоде.
+The game stores two graphics profiles. Triple-screen profile selection was automatic. The logs do not identify which preset the engine applied to each scene.
 
-| Качество | Основной профиль | Профиль трёх экранов |
+| Quality | Main profile | Triple-screen profile |
 | --- | --- | --- |
-| Текстуры и тени | Среднее | Среднее |
-| Детализация машин | Ультра | Высокое |
-| Растительность и мелкие объекты | Ультра | Среднее |
-| Частицы и дым | Высокое | Низкое |
-| SSAO | Среднее | Низкое |
+| Textures and shadows | Medium | Medium |
+| Car detail | Ultra | High |
+| Vegetation and small objects | Ultra | Medium |
+| Particles and smoke | High | Low |
+| SSAO | Medium | Low |
 
-В замерах v52 машины под управлением ИИ стартовали и сталкивались, машина игрока оставалась на месте до контакта. Измерялись отдельные эпизоды. Время полного круга не учитывалось.
+The v52 captures cover short scenes. AI cars accelerated and collided while the player car remained stationary until contact. No full lap was timed.
 
 </details>
 
-## Камера в игре
+## In-game controls
 
-![Оверлей настройки камеры на центральном экране](camera.png)
+![Camera overlay with seat height, horizon tilt and vertical field of view](camera.png)
 
-| Клавиши | Действие |
+| Key | Action |
 | --- | --- |
-| **Insert** | Открыть оверлей на центральном экране |
-| **↑ / ↓** | Выбрать высоту, наклон или FOV |
-| **← / →** | Изменить значение сразу на трёх камерах |
-| **Enter** | Сохранить настройки и закрыть оверлей |
-| **Esc** или повторная горячая клавиша | Отменить изменения |
+| **Insert** | Open the camera overlay on the centre display |
+| **↑ / ↓** | Select height, tilt or vertical FOV |
+| **← / →** | Adjust all three views together |
+| **Enter** | Save and close |
+| **Esc** or the overlay shortcut again | Discard the preview |
 
-Для переназначения нажми **Insert** рядом с надписью «Оверлей» в панели и введи свою клавишу или сочетание. При переключении в другое окно несохранённые изменения отменяются.
+Click the shortcut next to **Overlay** to record a different key or combination. Switching away from the game cancels unsaved adjustments.
 
-## Автозапуск и онлайн
+## Automatic activation and multiplayer
 
-**«Автозапуск в заезде»** включает триплу по сигналу о выходе машины на трассу. Оставь панель открытой или свёрнутой, а игру на переднем плане. Автозапуск работает с одиночными и сетевыми заездами. В лобби можно включить триплу вручную. В режиме наблюдения и повтора автозапуска нет.
+**Auto-start in race** waits for telemetry indicating that your car is on track in a single-player or multiplayer race. Keep the panel open or minimised and the game in focus. Use manual activation in the lobby. Replays and spectator mode do not trigger auto-start.
 
-Мод загружает собственный модуль рендера в процесс игры. Используй его в сети только там, где разрешены клиентские модификации. Совместимость с конкретным сервером не гарантируется. Если сервер не принимает модифицированный клиент, закрой панель и перезапусти игру без мода.
+The mod loads a rendering module into the game process. Only use it on servers that permit client modifications. Server compatibility is not guaranteed. To return to an unmodified client, close the panel and restart the game.
 
 <details>
-<summary><strong>Локальные файлы и телеметрия</strong></summary>
+<summary><strong>Local files and telemetry</strong></summary>
 
-Компоненты и настройки хранятся в `%LOCALAPPDATA%\WF2Triple\Universal`. Мод не устанавливает файлы в папку игры.
+The app stores its components and settings in `%LOCALAPPDATA%\WF2Triple\Universal`. It leaves the game installation directory untouched.
 
-Для автозапуска панель добавляет локальный UDP-выход `127.0.0.1:32154` в `savegame\telemetry\config.json` профиля Wreckfest 2. Для первой настройки открой панель до запуска игры. Чтобы вернуть исходный конфиг, закрой игру и отключи автозапуск в панели. Если конфиг менялся другой программой, автоматическое восстановление пропускается. Копия хранится в файле `telemetry-*.bak`. Ручное включение обходится без телеметрии.
+Auto-start adds a local UDP output at `127.0.0.1:32154` to your Wreckfest 2 profile's `savegame\telemetry\config.json`. For initial setup, launch the panel before the game. To restore the original configuration, exit the game and disable auto-start in the panel. External edits prevent automatic restoration. See `telemetry-*.bak` for the backup. Manual activation works without telemetry.
 
 </details>
 
-## Нашёл баг?
+## Report a problem
 
-[Открой Issue](https://github.com/miva-spec/Wreckfest2-Triple/issues/new) и укажи версию игры и мода, видеокарту, разрешение каждого экрана, трассу, режим камеры, DLSS и генерацию кадров. Опиши, что произошло и как повторить. При ложном дыме или искажении стыков полезен снимок всех трёх экранов. Скрывай имена и личные данные.
+[Open an issue](https://github.com/miva-spec/Wreckfest2-Triple/issues/new) with the mod and game versions, GPU, resolution per display, track, camera, DLSS and Frame Generation settings, and steps to reproduce. A screenshot spanning all three displays helps diagnose seam or smoke issues. Remove personal information first.
 
-Для проблем с FPS приложи результат **«Замерить 30 с» → «Скопировать отчёт»**. Панель считает кадры сцены до генерации. FPS вывода укажи отдельно.
+For performance issues, use **Measure 30 s** and **Copy report**. The panel measures scene FPS before frame generation. Include the displayed FPS separately.
 
-## Разработчикам
+## Contributing
 
-Исходники мода доступны по [лицензии MIT](LICENSE). Чтобы собрать свою версию, установи Visual Studio 2022 Build Tools с компонентами C++ и Windows SDK. Из корня проекта в PowerShell запусти `.\native\build_pilot.cmd`. Готовый файл появится в `release\Wreckfest2-Triple.exe`.
+The mod is available under the [MIT license](LICENSE). Install Visual Studio 2022 Build Tools with C++ and the Windows SDK, then run `.\native\build_pilot.cmd` from the repository root in PowerShell. The result is `release\Wreckfest2-Triple.exe`.
 
-[Сборка, тесты и структура кода](CONTRIBUTING.md) · [Предложить правку](https://github.com/miva-spec/Wreckfest2-Triple/pulls) · [Сторонние компоненты](THIRD-PARTY-NOTICES.txt)
+[Build, tests and code layout](CONTRIBUTING.md) · [Pull requests](https://github.com/miva-spec/Wreckfest2-Triple/pulls) · [Third-party notices](THIRD-PARTY-NOTICES.txt)
 
 ---
 
-Независимый проект сообщества. Игра и её ресурсы в поставку не входят.
+Independent community project. The game and its assets are not included.

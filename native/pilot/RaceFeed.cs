@@ -140,7 +140,7 @@ static class TelemetrySettings {
             if(before.SequenceEqual(saved))return false;
             if(Insert(utf8.GetString(saved))!=original){
                 if(!original.Contains(Entry))return false;
-                throw new InvalidOperationException("Конфиг изменился. Локальный выход оставлен без изменений.");
+                throw new InvalidOperationException("The config was changed externally. The local output was left as is.");
             }
             if(!writable)return true;
             if(!File.ReadAllBytes(path).SequenceEqual(before))throw new IOException();

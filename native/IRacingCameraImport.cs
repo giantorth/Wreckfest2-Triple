@@ -42,7 +42,7 @@ sealed class IRacingCameraImport {
         bool inView = false;
         using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
         using (var reader = new StreamReader(stream)) {
-            if (stream.Length > 1024 * 1024) throw new FormatException("Файл слишком большой для app.ini.");
+            if (stream.Length > 1024 * 1024) throw new FormatException("The file is too large to be app.ini.");
             string line;
             while ((line = reader.ReadLine()) != null) {
                 int comment = line.IndexOfAny(new[] { ';', '#' });
@@ -67,7 +67,7 @@ sealed class IRacingCameraImport {
         decimal value;
         if (!Decimal.TryParse(raw.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out value) ||
             value < min || value > max) {
-            throw new FormatException("Проверь значение " + key + " в разделе [View].");
+            throw new FormatException("Check the value of " + key + " in the [View] section.");
         }
         return value;
     }

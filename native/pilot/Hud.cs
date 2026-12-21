@@ -67,7 +67,7 @@ sealed partial class Pilot {
     readonly Border[] hudRows=new Border[3];
     readonly TextBlock[] hudValues=new TextBlock[3];
     readonly Button[,] hudSteps=new Button[3,2];
-    readonly string[] hudLabels={"Высота посадки","Наклон горизонта","Вертикальный FOV"};
+    readonly string[] hudLabels={"Seat height","Horizon tilt","Vertical FOV"};
     T H<T>(string id) where T:FrameworkElement {return (T)hud.FindName(id);}
     bool GameFocused(){
 #if QA
@@ -79,7 +79,7 @@ sealed partial class Pilot {
     }
     void InitControls(){
         try{options=PanelOptions.Load(package.Root);}
-        catch{options=new PanelOptions{Auto=false};Info("Не удалось прочитать сочетание клавиш. Установлен Insert, автозапуск выключен.");}
+        catch{options=new PanelOptions{Auto=false};Info("Could not read the shortcut. It was set to Insert and auto-start was turned off.");}
         Check("Auto").IsChecked=options.Auto;
         Check("Auto").Click+=(s,e)=>{
             var next=new PanelOptions{KeyCode=options.KeyCode,Mods=options.Mods,Auto=Check("Auto").IsChecked==true};
@@ -103,12 +103,12 @@ sealed partial class Pilot {
     }
     bool SaveOptions(PanelOptions choice){
         try{choice.Save(package.Root);options=choice;return true;}
-        catch{keyError="Не удалось записать настройки. Проверь доступ к папке приложения.";ShowBinding();return false;}
+        catch{keyError="Could not save the settings. Check access to the app folder.";ShowBinding();return false;}
     }
     void SetBinding(int key,int mods){
         ReleaseKeys();binding=false;keyError="";
         if(panelHandle==IntPtr.Zero || !RegisterHotKey(panelHandle,TestId,mods|0x4000,key)){
-            keyError=PanelOptions.Describe(key,mods)+" занято или зарезервировано Windows. Сохранено прежнее сочетание.";
+            keyError=PanelOptions.Describe(key,mods)+" is in use or reserved by Windows. The previous shortcut was kept.";
         }else{
             UnregisterHotKey(panelHandle,TestId);
             SaveOptions(new PanelOptions{KeyCode=key,Mods=mods,Auto=options.Auto});registerAfter=0;
@@ -116,16 +116,16 @@ sealed partial class Pilot {
         ShowBinding();
     }
     void ShowBinding(){
-        Btn("Bind").Content=binding?"Нажми клавишу…":options.Shortcut;
+        Btn("Bind").Content=binding?"Press a key…":options.Shortcut;
         Btn("Bind").Background=binding?Red:Black;
         Btn("RestoreKey").Visibility=Show(!binding && (options.KeyCode!=45 || options.Mods!=0));
         var note=T("AutoNote");
         note.Foreground=keyError!=""?Error:Dim;
-        note.Text=binding?"Нажми клавишу или сочетание с Ctrl, Alt, Shift или Win. Ещё один клик по кнопке отменит запись.":
+        note.Text=binding?"Press a key, or a combination with Ctrl, Alt, Shift or Win. Click the button again to cancel.":
             keyError!=""?keyError:feedNote!=""?feedNote:
-            Drawing?"Нажми "+options.Shortcut+" в игре, чтобы настроить все три камеры. Клик по кнопке меняет клавишу.":
-            Active?"Оверлей будет доступен, когда игра начнёт рисовать три вида.":
-            options.Auto?"На трассе трипла включится сама. В меню и лобби её можно включить вручную.":"Ручной запуск доступен в меню, в лобби и на трассе.";
+            Drawing?"Press "+options.Shortcut+" in the game to adjust all three cameras. Click the button to change the key.":
+            Active?"The overlay becomes available once the game starts drawing three views.":
+            options.Auto?"Triple turns on automatically on track. In the menu and lobby you can enable it manually.":"Manual activation is available in the menu, in the lobby and on track.";
     }
     void EnableControls(){
         panelHandle=new WindowInteropHelper(host).Handle;
@@ -139,7 +139,7 @@ sealed partial class Pilot {
         if(closed)return;
         if(feed!=null){
             try{feed.Drain(clock.ElapsedMilliseconds,link!=null);}
-            catch{DisconnectFeed();feedNote="Нет сигнала телеметрии. Включи триплу вручную.";ShowBinding();}
+            catch{DisconnectFeed();feedNote="No telemetry signal. Enable Triple manually.";ShowBinding();}
         }
         if(binding || commanding || !Drawing || !GameFocused() || !(sessionLayout??layout).Ready){
             if(toggleRegistered || draft!=null)ReleaseKeys();
@@ -148,7 +148,7 @@ sealed partial class Pilot {
         if(!toggleRegistered && clock.ElapsedMilliseconds>=registerAfter){
             toggleRegistered=RegisterHotKey(panelHandle,ToggleId,options.Mods|0x4000,options.KeyCode);
             registerAfter=clock.ElapsedMilliseconds+2500;
-            keyError=toggleRegistered?"":options.Shortcut+" недоступно. Назначь другую клавишу для оверлея.";
+            keyError=toggleRegistered?"":options.Shortcut+" is unavailable. Assign another key to the overlay.";
             ShowBinding();
         }
     }
@@ -184,7 +184,7 @@ sealed partial class Pilot {
             if(id==0){if(draft==null)OpenHud();else Dismiss(false);}
             else if(draft!=null && navMods[id-1]>=0)Navigate(id);
         }catch{
-            ReleaseKeys();keyError="Не удалось открыть настройки поверх игры. Используй панель камеры.";ShowBinding();
+            ReleaseKeys();keyError="Could not open the in-game overlay. Use the camera panel instead.";ShowBinding();
         }
         return IntPtr.Zero;
     }
@@ -220,7 +220,7 @@ sealed partial class Pilot {
             int dir=sign;
             var step=hudSteps[i,dir<0?0:1]=new Button{Content=dir<0?"−":"+",FontSize=22,Width=44};
             DockPanel.SetDock(step,dir<0?Dock.Left:Dock.Right);
-            AutomationProperties.SetName(step,(dir<0?"Уменьшить — ":"Увеличить — ")+hudLabels[i]);
+            AutomationProperties.SetName(step,(dir<0?"Decrease — ":"Increase — ")+hudLabels[i]);
             step.Click+=(s,e)=>Nudge(i,dir);
             dock.Children.Add(step);
         }
@@ -272,15 +272,15 @@ sealed partial class Pilot {
         for(int i=0;i<3;i++){
             hudRows[i].BorderBrush=i==selected?ColorOf("#FF526D"):Brushes.Transparent;
             hudRows[i].Background=i==selected?ColorOf("#421923"):ColorOf("#222329");
-            hudValues[i].Text=Num(DraftValue(i))+(i==0?" см":"°");
+            hudValues[i].Text=Num(DraftValue(i))+(i==0?" cm":"°");
             hudSteps[i,0].IsEnabled=DraftValue(i)>lo[i];
             hudSteps[i,1].IsEnabled=DraftValue(i)<hi[i];
         }
         H<TextBlock>("HudKey").Text=options.Shortcut;
-        H<Button>("SaveHud").Content="Сохранить"+(navMods[4]<0?"":"  ·  "+NavName(4));
-        H<Button>("CancelHud").Content="Отмена"+(navMods[5]<0?"":"  ·  "+NavName(5));
-        H<TextBlock>("HudHint").Text=navMods.Take(4).Any(x=>x<0)?"Используй кнопки − и + для настройки камеры.":
-            NavName(0)+" "+NavName(1)+"   Выбор     "+NavName(2)+" "+NavName(3)+"   Изменить"+(draft.Own?"":"     FOV из игры");
+        H<Button>("SaveHud").Content="Save"+(navMods[4]<0?"":"  ·  "+NavName(4));
+        H<Button>("CancelHud").Content="Cancel"+(navMods[5]<0?"":"  ·  "+NavName(5));
+        H<TextBlock>("HudHint").Text=navMods.Take(4).Any(x=>x<0)?"Use the − and + buttons to adjust the camera.":
+            NavName(0)+" "+NavName(1)+"   Select     "+NavName(2)+" "+NavName(3)+"   Adjust"+(draft.Own?"":"     FOV from game");
     }
     void Dismiss(bool save){
         if(draft==null)return;
@@ -289,7 +289,7 @@ sealed partial class Pilot {
             else try{
                 if(!draft.Own)draft.Fov=profile.Fov;
                 draft.Save(package.Root);profile=draft;SyncFields();
-            }catch{H<TextBlock>("HudHint").Text="Ошибка сохранения. Повтори или нажми «Отмена».";return;}
+            }catch{H<TextBlock>("HudHint").Text="Could not save. Try again or press Cancel.";return;}
         }
         draft=null;NavOff();
         if(hud!=null && hud.IsVisible)hud.Hide();
