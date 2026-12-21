@@ -1,0 +1,41 @@
+name: Windows build
+
+on:
+  push:
+    branches: [main, english-translation]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build and test
+        shell: cmd
+        run: native\build_pilot.cmd
+      - name: Checksums
+        shell: pwsh
+        run: Get-FileHash release\*.exe, build\universal\*.exe, build\universal\*.dll | Format-List Hash, Path
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Wreckfest2-Triple
+          path: |
+            release/Wreckfest2-Triple.exe
+            LICENSE
+            THIRD-PARTY-NOTICES.txt
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-output
+          path: |
+            build/universal/*.exe
+            build/universal/*.dll
+            research/universal-qa/*.png
