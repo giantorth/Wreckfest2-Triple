@@ -115,7 +115,7 @@
       <StackPanel Margin="6,5,8,8" x:Name="Page">
        <StackPanel x:Name="Screens">
         <TextBlock Text="Check your screen layout" Style="{StaticResource Heading}"/>
-        <TextBlock Text="You need three monitors with the same resolution in one row, with no gaps and aligned top edges. Leave Surround disabled." Style="{StaticResource Body}" Margin="0,6,0,17"/>
+        <TextBlock Text="You need three monitors with the same resolution in one row, with no gaps and aligned top edges. A single merged desktop of that total size, such as a Wine virtual desktop, also works." Style="{StaticResource Body}" Margin="0,6,0,17"/>
         <Border Background="#F0F4F8" Padding="16,12" CornerRadius="16">
          <DockPanel>
           <Button x:Name="Scan" DockPanel.Dock="Right" Content="Check" Background="White" VerticalAlignment="Center" Margin="10,0,0,0"/>

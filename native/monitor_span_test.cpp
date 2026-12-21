@@ -21,7 +21,9 @@ int main(){
         RECT span{};
         const bool ok=native_resize::Span(test,span);
         DestroyWindow(test);
-        bool shouldMatch=false;
+        // One monitor with the combined size is a complete group by itself.
+        const bool merged=(width==5760 && height==1080)||(width==7680 && height==1440)||(width==11520 && height==2160);
+        bool shouldMatch=merged;
         for(const RECT& c:screens){
             if(c.bottom!=anchor.bottom || c.top!=anchor.top || c.right-c.left!=width ||
                (c.left!=anchor.left && c.right!=anchor.left && c.left!=anchor.right))continue;
@@ -35,16 +37,18 @@ int main(){
             if(left && right)shouldMatch=true;
         }
         if(ok!=shouldMatch)return 3;
+        if(merged && !EqualRect(&span,&anchor))return 5;
+        const LONG total=merged?width:3*width;
         printf("Desktop %ldx%ld @ (%ld,%ld) -> ",width,height,anchor.left,anchor.top);
         if(!ok){puts("excluded");continue;}
         ++matches;
         printf("%ldx%ld @ (%ld,%ld)\n",span.right-span.left,span.bottom-span.top,span.left,span.top);
         HWND full=CreateWindowExW(WS_EX_NOACTIVATE|WS_EX_TOOLWINDOW,L"STATIC",L"",WS_POPUP,
-            span.left,span.top,3*width,height,nullptr,nullptr,GetModuleHandleW(nullptr),nullptr);
+            span.left,span.top,total,height,nullptr,nullptr,GetModuleHandleW(nullptr),nullptr);
         RECT again{};
         if(!full || !native_resize::Span(full,again) || !EqualRect(&again,&span) ||
-           !native_resize::CoversGroup(full,3*width,height,span) ||
-           native_resize::CoversGroup(full,3*width,height-1,span))return 4;
+           !native_resize::CoversGroup(full,total,height,span) ||
+           native_resize::CoversGroup(full,total,height-1,span))return 4;
         DestroyWindow(full);
     }
     printf("PASS physical monitor selection, %u of %zu anchors eligible\n",matches,screens.size());

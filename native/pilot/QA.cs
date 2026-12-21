@@ -102,7 +102,17 @@ sealed partial class Pilot {
         var monitors=new[]{new B(-3840,0,3840,2160),new B(0,0,3840,2160),new B(3840,0,3840,2160)};
         var ready=new DesktopLayout(monitors);
         Assert(ready.Ready && !new DesktopLayout(monitors[0],monitors[1],new B(3840,1,3840,2160)).Ready &&
-            !new DesktopLayout(monitors[0],monitors[1],new B(3840,0,2560,1440)).Ready && !new DesktopLayout(new B(0,0,11520,2160)).Ready,"topology");
+            !new DesktopLayout(monitors[0],monitors[1],new B(3840,0,2560,1440)).Ready,"topology");
+        foreach(var h in new[]{1080,1440,2160}){
+            int w=h/9*16;
+            var desktop=new B(100,50,3*w,h);
+            var alone=new DesktopLayout(desktop);
+            Assert(alone.Ready && alone.Center.Equals(new B(100+w,50,w,h)) && new DesktopLayout(desktop,new[]{desktop}).SameGroup(alone) &&
+                new DesktopLayout(desktop,new[]{new B(100+3*w,50,1920,1200),desktop}).SameGroup(alone),"merged desktop "+h);
+        }
+        Assert(!new DesktopLayout(new B(0,0,7680,1080)).Ready && !new DesktopLayout(new B(0,0,5120,1440)).Ready &&
+            !new DesktopLayout(new B(0,0,3840,2160)).Ready,"other single screens");
+        Console.WriteLine("PASS merged 5760x1080, 7680x1440 and 11520x2160 desktops");
         var second=monitors.Select(b=>new B(b.Left,3000,3840,2160)).ToArray();
         var rows=second.Concat(qhd).ToArray();
         Assert(!new DesktopLayout(rows).Ready && new DesktopLayout(second[2],rows).Center.Equals(second[1]) &&

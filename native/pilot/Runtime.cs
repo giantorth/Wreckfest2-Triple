@@ -136,6 +136,9 @@ sealed class DesktopLayout {
         public int Width {get{return Right-Left;}}
         public int Height {get{return Bottom-Top;}}
         public bool Supported {get{return (Width==1920 && Height==1080) || (Width==2560 && Height==1440) || (Width==3840 && Height==2160);}}
+        // A Wine virtual desktop or merged display with room for all three views.
+        public bool Merged {get{return Width%3==0 && Third(1).Supported;}}
+        public Bounds Third(int i){return new Bounds(Left+i*(Width/3),Top,Width/3,Height);}
         public bool SameRow(Bounds b){return Top==b.Top && Bottom==b.Bottom && Width==b.Width;}
         public bool Member(Bounds b){return SameRow(b) && (Left==b.Left || Left==b.Right || Right==b.Left);}
     }
@@ -155,6 +158,9 @@ sealed class DesktopLayout {
     // Same preference order as native_resize::Span. When possible the game
     // monitor is the centre, otherwise use it as the right or left panel.
     public DesktopLayout(Bounds? game,Bounds[] screens){
+        // Treat a merged desktop as its three views, as native_resize::Span does.
+        if(game.HasValue && game.Value.Merged)game=game.Value.Third(1);
+        screens=screens.SelectMany(b=>b.Merged?new[]{b.Third(0),b.Third(1),b.Third(2)}:new[]{b}).ToArray();
         var candidates=screens.Where(c=>c.Supported &&
             screens.Any(l=>l.Right==c.Left && c.SameRow(l)) &&
             screens.Any(r=>r.Left==c.Right && c.SameRow(r))).Distinct().ToArray();

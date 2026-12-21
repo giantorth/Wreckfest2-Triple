@@ -25,6 +25,12 @@ static bool Span(HWND window, RECT& bounds) {
     MONITORINFO info{sizeof(MONITORINFO)};
     if(!GetMonitorInfoW(MonitorFromWindow(window,MONITOR_DEFAULTTONULL),&info)) return false;
     const LONG width=info.rcMonitor.right-info.rcMonitor.left;
+    // A Wine virtual desktop or a merged display is one monitor that already
+    // covers all three views. It is the whole group and needs no neighbours.
+    if(width>0 && wf2::TripleOutput(width,info.rcMonitor.bottom-info.rcMonitor.top)) {
+        bounds=info.rcMonitor;
+        return true;
+    }
     if(width<=0 || !wf2::NativeRenderSize(3ull*width,info.rcMonitor.bottom-info.rcMonitor.top)) return false;
 #ifdef WF2_ROMU_MULTIVIEW
     const LONG candidates[]={0,-width,width};

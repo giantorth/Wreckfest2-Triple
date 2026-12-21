@@ -22,7 +22,7 @@
 > The mod imports your seat height, calculates camera pitch from the horizon position and converts the total horizontal FOV to a vertical FOV for each of the three 16:9 displays. Your iRacing file stays unchanged.
 
 1. [Build](#contributing) and open `Wreckfest2-Triple.exe`. You need Windows x64, .NET Framework 4.8 and the Steam version of Wreckfest 2. The executable is unsigned.
-2. Check that the three displays have the same resolution and form a continuous horizontal row with aligned top edges. An extra monitor outside the group is fine.
+2. Check that the three displays have the same resolution and form a continuous horizontal row with aligned top edges. An extra monitor outside the group is fine. A single desktop that already has the combined size also works, such as a Wine virtual desktop.
 3. Import your iRacing camera settings or adjust the camera manually. **Skip tutorial** takes you straight to the panel.
 4. Start Wreckfest 2 in **Windowed** mode on one of the three displays. Leave the game's own triple-screen and split-screen modes disabled. Set DLSS and Frame Generation before enabling the mod.
 5. From the menu, lobby or race, use **Alt + Tab** to open the panel and select **Enable Triple**. No pause is required. The three views appear once the game supplies a compatible camera. Manual activation persists between events.
@@ -39,7 +39,11 @@ The panel chooses three monitors based on the position of the game window. If se
 | QHD · 2560 × 1440 | 7680 × 1440 | Physical triple-monitor setup |
 | 4K UHD · 3840 × 2160 | 11520 × 2160 | Simulated setup |
 
-Tested with Wreckfest 2 `0.384756`, Steam Build `27407152`. A game update may break compatibility. Frame rates vary with hardware, track and grid size.
+Tested with Wreckfest 2 `0.384756`, Steam Build `27407152`. This fork also accepts Steam Build `27480312`, which has not been tested in a race yet. A game update may break compatibility. Frame rates vary with hardware, track and grid size.
+
+### Linux and Proton
+
+A Wine virtual desktop of 5760 × 1080, 7680 × 1440 or 11520 × 2160 counts as three screens. The prefix needs .NET Framework 4.8, and the panel must run in the same prefix as the game. This setup is experimental.
 
 ## Triple-screen benchmarks
 
@@ -128,7 +132,7 @@ For performance issues, use **Measure 30 s** and **Copy report**. The panel meas
 
 ## Contributing
 
-The mod is available under the [MIT license](LICENSE). Install Visual Studio 2022 Build Tools with C++ and the Windows SDK, then run `.\native\build_pilot.cmd` from the repository root in PowerShell. The result is `release\Wreckfest2-Triple.exe`.
+The mod is available under the [MIT license](LICENSE). Install Visual Studio 2022 Build Tools with C++ and the Windows SDK, then run `.\native\build_pilot.cmd` from the repository root in PowerShell. The result is `release\Wreckfest2-Triple.exe`. The [Windows build workflow](.github/workflows/build.yml) runs the same script and attaches the result to each run.
 
 [Build, tests and code layout](CONTRIBUTING.md) · [Pull requests](https://github.com/miva-spec/Wreckfest2-Triple/pulls) · [Third-party notices](THIRD-PARTY-NOTICES.txt)
 
