@@ -64,10 +64,13 @@ sealed partial class Pilot {
     Window hud;
     Preferences draft;
     int selected;
-    readonly Border[] hudRows=new Border[3];
-    readonly TextBlock[] hudValues=new TextBlock[3];
-    readonly Button[,] hudSteps=new Button[3,2];
-    readonly string[] hudLabels={"Seat height","Horizon tilt","Vertical FOV"};
+    readonly Border[] hudRows=new Border[4];
+    readonly TextBlock[] hudValues=new TextBlock[4],hudNames=new TextBlock[4];
+    readonly Button[,] hudSteps=new Button[4,2];
+    readonly string[] hudLabels={"Seat height","Horizon tilt","Vertical FOV","","Eye distance","Side angle"};
+    // Measured screens replace the FOV row with the two values worth tuning by eye.
+    int HudCount {get{return draft!=null && draft.Screens?4:3;}}
+    int HudField(int row){return draft!=null && draft.Screens && row>=2?row+2:row;}
     T H<T>(string id) where T:FrameworkElement {return (T)hud.FindName(id);}
     bool GameFocused(){
 #if QA
@@ -123,8 +126,8 @@ sealed partial class Pilot {
         note.Foreground=keyError!=""?Error:Dim;
         note.Text=binding?"Press a key, or a combination with Ctrl, Alt, Shift or Win. Click the button again to cancel.":
             keyError!=""?keyError:feedNote!=""?feedNote:
-            Drawing?"Press "+options.Shortcut+" in the game to adjust all three cameras. Click the button to change the key.":
-            Active?"The overlay becomes available once the game starts drawing three views.":
+            Drawing?"Press "+options.Shortcut+" in the game to adjust the cameras or return to this panel. Click the button to change the key.":
+            Active?"Press "+options.Shortcut+" in the game to return to this panel. The camera overlay opens once three views are drawn.":
             options.Auto?"Triple turns on automatically on track. In the menu and lobby you can enable it manually.":"Manual activation is available in the menu, in the lobby and on track.";
     }
     void EnableControls(){
@@ -137,11 +140,13 @@ sealed partial class Pilot {
     }
     void Pulse(){
         if(closed)return;
+        if(showRequest!=null && showRequest.WaitOne(0))ShowPanel();
         if(feed!=null){
             try{feed.Drain(clock.ElapsedMilliseconds,link!=null);}
             catch{DisconnectFeed();feedNote="No telemetry signal. Enable Triple manually.";ShowBinding();}
         }
-        if(binding || commanding || !Drawing || !GameFocused() || !(sessionLayout??layout).Ready){
+        if(draft!=null && !Drawing)Dismiss(false);
+        if(binding || commanding || !Active || !GameFocused() || !(sessionLayout??layout).Ready){
             if(toggleRegistered || draft!=null)ReleaseKeys();
             return;
         }
@@ -179,9 +184,9 @@ sealed partial class Pilot {
         int id=wp.ToInt32()-ToggleId;
         if(id<0 || id>6)return IntPtr.Zero;
         handled=true;
-        if(!GameFocused() || !Drawing || commanding || closed){ReleaseKeys();return IntPtr.Zero;}
+        if(!GameFocused() || !Active || commanding || closed){ReleaseKeys();return IntPtr.Zero;}
         try{
-            if(id==0){if(draft==null)OpenHud();else Dismiss(false);}
+            if(id==0){if(draft!=null)Dismiss(false);else if(Drawing)OpenHud();else ShowPanel();}
             else if(draft!=null && navMods[id-1]>=0)Navigate(id);
         }catch{
             ReleaseKeys();keyError="Could not open the in-game overlay. Use the camera panel instead.";ShowBinding();
@@ -190,7 +195,7 @@ sealed partial class Pilot {
     }
     void Navigate(int id){
         if(id==5 || id==6){Dismiss(id==5);return;}
-        if(id==1 || id==2){selected=(selected+(id==1?2:1))%3;RefreshHud();return;}
+        if(id==1 || id==2){selected=(selected+(id==1?HudCount-1:1))%HudCount;RefreshHud();return;}
         if(id==3 || id==4)Nudge(selected,id==3?-1:1);
     }
     static IntPtr NoActivate(IntPtr hwnd,int msg,IntPtr w,IntPtr l,ref bool handled){
@@ -205,7 +210,8 @@ sealed partial class Pilot {
             if((StyleOf(hwnd,-20).ToInt64()&0x08000000L)==0)throw new InvalidOperationException();
             HwndSource.FromHwnd(hwnd).AddHook(NoActivate);
         };
-        for(int i=0;i<3;i++)BuildHudRow(i);
+        for(int i=0;i<4;i++)BuildHudRow(i);
+        H<Button>("PanelHud").Click+=(s,e)=>ShowPanel();
         H<Button>("SaveHud").Click+=(s,e)=>Dismiss(true);
         H<Button>("CancelHud").Click+=(s,e)=>Dismiss(false);
     }
@@ -214,13 +220,12 @@ sealed partial class Pilot {
         var row=hudRows[i]=new Border{CornerRadius=new CornerRadius(14),Padding=new Thickness(10,7,7,7),
             BorderThickness=new Thickness(1),Margin=new Thickness(0,0,0,6),Child=dock};
         H<StackPanel>("HudRows").Children.Add(row);
-        var label=new TextBlock{Text=hudLabels[i],FontWeight=FontWeights.SemiBold,VerticalAlignment=VerticalAlignment.Center,Width=177};
+        var label=hudNames[i]=new TextBlock{FontWeight=FontWeights.SemiBold,VerticalAlignment=VerticalAlignment.Center,Width=177};
         dock.Children.Add(label);
         foreach(int sign in new[]{-1,1}){
             int dir=sign;
             var step=hudSteps[i,dir<0?0:1]=new Button{Content=dir<0?"−":"+",FontSize=22,Width=44};
             DockPanel.SetDock(step,dir<0?Dock.Left:Dock.Right);
-            AutomationProperties.SetName(step,(dir<0?"Decrease — ":"Increase — ")+hudLabels[i]);
             step.Click+=(s,e)=>Nudge(i,dir);
             dock.Children.Add(step);
         }
@@ -231,7 +236,7 @@ sealed partial class Pilot {
     void BeginPreview(){
         if(hud==null)BuildHud();
         selected=2;
-        draft=new Preferences{Height=profile.Height,Pitch=profile.Pitch,Fov=profile.Fov,Own=profile.Own,Skip=profile.Skip};
+        draft=profile.Copy();
         if(!profile.Own && link!=null && link.Lens>=30 && link.Lens<=100)draft.Fov=Math.Round((decimal)link.Lens,1);
         RefreshHud();
     }
@@ -252,14 +257,15 @@ sealed partial class Pilot {
         hud.Show();
         if(!SetWindowPos(hwnd,top,screen.Left+pad,screen.Top+pad,0,0,noSizeNoActivate))throw new InvalidOperationException();
     }
-    decimal DraftValue(int i){return i==0?draft.Height:i==1?draft.Pitch:draft.Fov;}
+    decimal DraftValue(int row){return draft[HudField(row)];}
     void Nudge(int i,int dir){
         if(draft==null)return;
         selected=i;
-        decimal value=Math.Max(lo[i],Math.Min(hi[i],DraftValue(i)+dir*(i==2?1m:.5m)));
-        if(i==0)draft.Height=value;
-        else if(i==1)draft.Pitch=value;
-        else{draft.Fov=value;draft.Own=true;}
+        int field=HudField(i);
+        var next=draft.Copy();
+        next[field]=Math.Max(lo[field],Math.Min(hi[field],draft[field]+dir*StepOf(field)));
+        if(field==2)next.Own=true;
+        if(!next.Screens || next.Setup().Valid)draft=next;
         if(link!=null)link.Write(draft);
         RefreshHud();
     }
@@ -269,18 +275,23 @@ sealed partial class Pilot {
         return (mods==0?"":mods==2?"Ctrl+":mods==4?"Shift+":"Ctrl+Shift+")+new[]{"↑","↓","←","→","Enter","Esc"}[i];
     }
     void RefreshHud(){
-        for(int i=0;i<3;i++){
+        for(int i=0;i<4;i++){
+            hudRows[i].Visibility=Show(i<HudCount);
+            if(i>=HudCount)continue;
+            int field=HudField(i);
+            hudNames[i].Text=hudLabels[field];
+            for(int s=0;s<2;s++)AutomationProperties.SetName(hudSteps[i,s],(s==0?"Decrease — ":"Increase — ")+hudLabels[field]);
             hudRows[i].BorderBrush=i==selected?ColorOf("#FF526D"):Brushes.Transparent;
             hudRows[i].Background=i==selected?ColorOf("#421923"):ColorOf("#222329");
-            hudValues[i].Text=Num(DraftValue(i))+(i==0?" cm":"°");
-            hudSteps[i,0].IsEnabled=DraftValue(i)>lo[i];
-            hudSteps[i,1].IsEnabled=DraftValue(i)<hi[i];
+            hudValues[i].Text=Num(DraftValue(i))+(field==0||field==4?" cm":"°");
+            hudSteps[i,0].IsEnabled=DraftValue(i)>lo[field];
+            hudSteps[i,1].IsEnabled=DraftValue(i)<hi[field];
         }
         H<TextBlock>("HudKey").Text=options.Shortcut;
         H<Button>("SaveHud").Content="Save"+(navMods[4]<0?"":"  ·  "+NavName(4));
         H<Button>("CancelHud").Content="Cancel"+(navMods[5]<0?"":"  ·  "+NavName(5));
         H<TextBlock>("HudHint").Text=navMods.Take(4).Any(x=>x<0)?"Use the − and + buttons to adjust the camera.":
-            NavName(0)+" "+NavName(1)+"   Select     "+NavName(2)+" "+NavName(3)+"   Adjust"+(draft.Own?"":"     FOV from game");
+            NavName(0)+" "+NavName(1)+"   Select     "+NavName(2)+" "+NavName(3)+"   Adjust"+(draft.Own||draft.Screens?"":"     FOV from game");
     }
     void Dismiss(bool save){
         if(draft==null)return;

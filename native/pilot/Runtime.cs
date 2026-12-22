@@ -83,9 +83,24 @@ sealed class Bundle {
 sealed class Preferences {
     public decimal Height,Pitch,Fov=50;
     public bool Own,Skip;
+    // Measured screens: diagonal in inches, eye distance in cm, side angle in
+    // degrees, gap between neighbouring images in mm.
+    public bool Screens;
+    public decimal Size=27,Distance=70,Angle=45,Gap=10;
+    public static readonly decimal[] Low={-50,-30,30,15,30,0,0},High={50,30,100,100,200,90,100};
+    public decimal this[int i]{
+        get{return i==0?Height:i==1?Pitch:i==2?Fov:i==3?Size:i==4?Distance:i==5?Angle:Gap;}
+        set{
+            if(i==0)Height=value;else if(i==1)Pitch=value;else if(i==2)Fov=value;
+            else if(i==3)Size=value;else if(i==4)Distance=value;else if(i==5)Angle=value;else Gap=value;
+        }
+    }
+    public Preferences Copy(){return (Preferences)MemberwiseClone();}
+    public ScreenSetup Setup(){return new ScreenSetup((double)Size,(double)Distance,(double)Angle,(double)Gap);}
     static readonly CultureInfo Inv=CultureInfo.InvariantCulture;
     public void Save(string dir){
-        string s=String.Join("\n",Height.ToString(Inv),Pitch.ToString(Inv),Fov.ToString(Inv),Own?"1":"0",Skip?"1":"0");
+        string s=String.Join("\n",Height.ToString(Inv),Pitch.ToString(Inv),Fov.ToString(Inv),Own?"1":"0",Skip?"1":"0",
+            Screens?"1":"0",Size.ToString(Inv),Distance.ToString(Inv),Angle.ToString(Inv),Gap.ToString(Inv));
         Bundle.AtomicWrite(Path.Combine(dir,"profile.txt"),System.Text.Encoding.UTF8.GetBytes(s));
     }
     public static Preferences Load(string dir){
@@ -97,10 +112,21 @@ sealed class Preferences {
         if(!File.Exists(file))return new Preferences();
         var lines=File.ReadAllLines(file);
         decimal h,p,f;
-        if(lines.Length!=5 || !Decimal.TryParse(lines[0],NumberStyles.Float,Inv,out h) ||
+        // Profiles from before the screen measurements have five lines.
+        if((lines.Length!=5 && lines.Length!=10) || !Decimal.TryParse(lines[0],NumberStyles.Float,Inv,out h) ||
             !Decimal.TryParse(lines[1],NumberStyles.Float,Inv,out p) || !Decimal.TryParse(lines[2],NumberStyles.Float,Inv,out f) ||
             h< -50 || h>50 || p< -30 || p>30 || f<30 || f>100)throw new FormatException("Check the saved camera profile.");
-        return new Preferences{Height=h,Pitch=p,Fov=f,Own=lines[3]=="1",Skip=lines[4]=="1"};
+        var result=new Preferences{Height=h,Pitch=p,Fov=f,Own=lines[3]=="1",Skip=lines[4]=="1"};
+        if(lines.Length==5)return result;
+        result.Screens=lines[5]=="1";
+        for(int i=3;i<7;i++){
+            decimal value;
+            if(!Decimal.TryParse(lines[i+3],NumberStyles.Float,Inv,out value) || value<Low[i] || value>High[i])
+                throw new FormatException("Check the saved screen measurements.");
+            result[i]=value;
+        }
+        if(result.Screens && !result.Setup().Valid)throw new FormatException("Check the saved screen measurements.");
+        return result;
     }
     public string Import(string path){
         if(!String.Equals(Path.GetExtension(path),".ini",StringComparison.OrdinalIgnoreCase))
@@ -115,15 +141,19 @@ sealed class Preferences {
         if(!file.HeightCentimetres.HasValue)fields.Add("height");
         if(!file.PitchDegrees.HasValue)fields.Add("tilt");
         if(!file.VerticalFov.HasValue)fields.Add("FOV");
+        if(Screens && file.VerticalFov.HasValue)return "Imported from iRacing. The FOV still comes from your screen measurements.";
         if(fields.Count==0)return "Imported from iRacing. Tilt was calculated from the horizon position.";
         return "Partial import. Unchanged: "+String.Join(", ",fields)+"."+(file.FovOutsideRange?" FOV is outside 30–100°.":"");
     }
     public void Write(MemoryMappedViewAccessor s){
+        var view=Setup();
+        bool screens=Screens && view.Valid;
         int seq=s.ReadInt32(0);
         if((seq&1)!=0)seq++;
         s.Write(0,seq+1);
         Thread.MemoryBarrier();
-        s.Write(4,(float)Height/100);s.Write(8,(float)Pitch);s.Write(12,(float)Fov);s.Write(16,Own?1:0);
+        s.Write(4,(float)Height/100);s.Write(8,(float)Pitch);s.Write(12,screens?(float)view.Center:(float)Fov);s.Write(16,Own||screens?1:0);
+        s.Write(40,screens?1:0);s.Write(44,(float)view.Side);s.Write(48,(float)view.Yaw);s.Write(52,(float)view.Shift);
         Thread.MemoryBarrier();s.Write(0,seq+2);
     }
 }
@@ -236,8 +266,8 @@ sealed class GameLink : IDisposable {
         Blocked=word=="conflict" || word=="multiple" || (word=="incompatible" && response!="incompatible read");
         if(!Compatible)return;
         if(channel==null){
-            map=MemoryMappedFile.CreateOrOpen(@"Local\WF2TripleCamera-"+Id,40);
-            channel=map.CreateViewAccessor(0,40);
+            map=MemoryMappedFile.CreateOrOpen(@"Local\WF2TripleCamera-"+Id,56);
+            channel=map.CreateViewAccessor(0,56);
             profile.Write(channel);
         }
         Sample();

@@ -20,6 +20,7 @@ sealed partial class Pilot {
     [DllImport("user32.dll")]static extern IntPtr SendMessage(IntPtr hwnd,int message,IntPtr wp,IntPtr lp);
     void HudShot(string name,double scale){
         var root=H<Border>("HudBody");
+        root.UpdateLayout();
         root.Measure(new Size(462,1000));var size=root.DesiredSize;
         root.Arrange(new Rect(size));root.UpdateLayout();
         var bitmap=new RenderTargetBitmap((int)Math.Ceiling(size.Width*scale),(int)Math.Ceiling(size.Height*scale),96*scale,96*scale,PixelFormats.Pbgra32);
@@ -60,6 +61,20 @@ sealed partial class Pilot {
         Assert(ch.ReadInt32(16)==0 && draft==null,"deactivation undo");
         profile=original;profile.Save(package.Root);SyncFields();link.Write(profile);Update();
         Console.WriteLine("PASS Insert, modified/single key persistence, live preview, bounds, save, rollback, inherited FOV");
+        profile=original.Copy();profile.Screens=true;link.Write(profile);
+        Assert(ch.ReadInt32(40)==1 && ch.ReadInt32(16)==1 && Near(ch.ReadSingle(12),profile.Setup().Center,.001) &&
+            Near(ch.ReadSingle(44),profile.Setup().Side,.001) && ch.ReadSingle(48)==45 && Near(ch.ReadSingle(52),profile.Setup().Shift,.001),"shared screen layout");
+        BeginPreview();HudShot("hud-screens",1);
+        Assert(HudCount==4 && hudNames[2].Text=="Eye distance" && hudRows[3].Visibility==Visibility.Visible,"screen rows");
+        Navigate(4);Navigate(2);Navigate(4);
+        Assert(draft.Distance==71 && draft.Angle==46 && ch.ReadSingle(48)==46 && Near(ch.ReadSingle(12),draft.Setup().Center,.001),"live screen preview");
+        Navigate(2);Assert(selected==0,"wrap around four rows");Navigate(1);Assert(selected==3,"wrap back");
+        Navigate(6);
+        Assert(profile.Angle==45 && ch.ReadSingle(48)==45,"discard screen preview");
+        profile=original;link.Write(profile);
+        Assert(ch.ReadInt32(40)==0 && ch.ReadSingle(12)==36,"screen layout off");
+        BeginPreview();Assert(HudCount==3 && hudRows[3].Visibility==Visibility.Collapsed && hudNames[2].Text=="Vertical FOV","FOV row returns");ReleaseKeys();
+        Console.WriteLine("PASS shared screen layout and live measurements");
         var before=GetForegroundWindow();
         hud.Opacity=0;
         var hwnd=new WindowInteropHelper(hud).EnsureHandle();
@@ -107,6 +122,19 @@ sealed partial class Pilot {
         hudSteps[0,1].RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
         H<Button>("SaveHud").RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
         Assert(Preferences.Load(package.Root).Height==-7.5m && !hud.IsVisible,"save via mouse button");
+        // Without three views yet, the shortcut must still lead back to the panel.
+        host.Opacity=0;host.Show();host.WindowState=WindowState.Minimized;
+        ReleaseKeys();link.State=8;Pulse();
+        Assert(Active && !Drawing && toggleRegistered,"shortcut while waiting for a camera");
+        SendMessage(panelHandle,0x312,new IntPtr(ToggleId),IntPtr.Zero);
+        Assert(host.WindowState==WindowState.Normal && !hud.IsVisible && draft==null && !toggleRegistered && !host.Topmost,"shortcut raises the panel");
+        link.State=5;Pulse();
+        SendMessage(panelHandle,0x312,new IntPtr(ToggleId),IntPtr.Zero);
+        Assert(hud.IsVisible,"overlay with three views");
+        H<Button>("PanelHud").RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+        Assert(!hud.IsVisible && draft==null,"overlay leads to the panel");
+        host.Hide();host.Opacity=1;
+        Console.WriteLine("PASS overlay shortcut and button return to the panel");
         ReleaseKeys();testForeground=null;
         profile=original;profile.Save(package.Root);SyncFields();link.Write(profile);Update();
         Console.WriteLine("PASS WM_HOTKEY dispatch, open, centre placement, focus loss release, mouse buttons");

@@ -64,8 +64,56 @@ sealed partial class Pilot {
             options.Auto=true;Check("Auto").IsChecked=true;
         }
     }
+    static bool Near(double a,double b,double tolerance){return Math.Abs(a-b)<tolerance;}
+    void ScreenTests(){
+        // Screens turned so that all three are equally far away match the
+        // classic projection: same FOV, no shift, turned by one horizontal FOV.
+        double w=27*2.54*16/Math.Sqrt(337),h=w*9/16,even=2*Math.Atan(w/2/70)*180/Math.PI;
+        var wrap=new ScreenSetup(27,70,even,0);
+        Assert(wrap.Valid && Near(wrap.Center,2*Math.Atan(h/2/70)*180/Math.PI,1e-9) && Near(wrap.Side,wrap.Center,1e-9) &&
+            Near(wrap.Shift,0,1e-9) && Near(wrap.Total,3*even,1e-9),"evenly wrapped screens");
+        // Flat screens in one row share a lens. Each side image is one image further out.
+        var flat=new ScreenSetup(27,70,0,0);
+        Assert(flat.Valid && Near(flat.Side,flat.Center,1e-9) && Near(flat.Shift,2,1e-9) &&
+            Near(flat.Total,2*Math.Atan(1.5*w/70)*180/Math.PI,1e-9),"flat row");
+        var bezel=new ScreenSetup(27,70,0,20);
+        Assert(Near(bezel.Shift,2+2/(w/2),1e-9),"gap widens a flat row");
+        Assert(!new ScreenSetup(15,200,90,0).Valid,"side screens seen edge-on");
+        var dir=Path.Combine(package.Root,"screens");
+        Directory.CreateDirectory(dir);
+        File.WriteAllText(Path.Combine(dir,"profile.txt"),"-8\n1.9\n36\n1\n1");
+        var old=Preferences.Load(dir);
+        Assert(old.Height==-8 && old.Own && old.Skip && !old.Screens && old.Distance==70,"profile without measurements");
+        old.Screens=true;old.Size=31.5m;old.Distance=62;old.Angle=55;old.Gap=12;old.Save(dir);
+        var saved=Preferences.Load(dir);
+        Assert(saved.Screens && saved.Size==31.5m && saved.Distance==62 && saved.Angle==55 && saved.Gap==12 && saved.Fov==36,"saved measurements");
+        foreach(var bad in new[]{"0\n0\n50\n0\n0\n1\n27\n70\n95\n0","0\n0\n50\n0\n0\n1\n15\n200\n90\n0","0\n0\n50\n0\n0\n1"}){
+            File.WriteAllText(Path.Combine(dir,"profile.txt"),bad);
+            bool rejected=false;
+            try{Preferences.Load(dir);}catch(FormatException){rejected=true;}
+            Assert(rejected,"invalid measurements");
+        }
+        Console.WriteLine("PASS screen geometry, limits, saved measurements and older profiles");
+    }
+    void ScreenEditorTests(){
+        var before=profile;
+        Assert(El<UniformGrid>("ScreenEditors").Visibility==Visibility.Collapsed && fields[2].IsEnabled,"measurements off");
+        Check("UseScreens").IsChecked=true;ToggleScreens();
+        Assert(profile.Screens && El<UniformGrid>("ScreenEditors").Visibility==Visibility.Visible && !fields[2].IsEnabled &&
+            !Check("Override").IsEnabled && T("ScreenNote").Text.Contains("sides"),"measurements on");
+        values[4].Text="65";Commit(4);values[5].Text="50";Commit(5);
+        Assert(profile.Distance==65 && profile.Angle==50 && Preferences.Load(package.Root).Distance==65,"measurement fields");
+        Capture("measure-screens");Capture("measure-screens-compact",662,620);
+        values[3].Text="15";Commit(3);values[4].Text="200";Commit(4);
+        Assert(profile.Distance==65 && values[4].Text=="65" && T("Info").Text.Contains("cannot be shown"),"impossible measurements");
+        Check("UseScreens").IsChecked=false;ToggleScreens();
+        Assert(!profile.Screens && fields[2].IsEnabled && profile.Fov==before.Fov && profile.Own==before.Own,"own FOV kept");
+        profile=before;Info("");SyncFields();Persist();
+        Console.WriteLine("PASS screen measurement fields");
+    }
     void Exercise(){
         RaceTests();
+        ScreenTests();
         Assert(page==0 && !profile.Skip,"first use");
         long hz=Stopwatch.Frequency;
         var metric=new SceneSample();metric.Begin(0);
@@ -134,6 +182,7 @@ sealed partial class Pilot {
         values[0].Text="2,6";Commit(0);Assert(profile.Height==2.6m,"typed decimal");
         values[0].Text="-65";Commit(0);Assert(profile.Height==2.6m,"reject invalid field");
         File.WriteAllText(ini,src);ImportFile(ini);
+        ScreenEditorTests();
         Press("Next");Assert(page==2,"game");Capture("steam");
         Capture("compact-steam",662,480);
         Go(3);Assert(!CanStart,"no game");Capture("race");

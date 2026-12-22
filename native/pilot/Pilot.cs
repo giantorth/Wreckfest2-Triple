@@ -14,6 +14,7 @@ using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
+using System.Windows.Interop;
 using System.Windows.Markup;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
@@ -41,14 +42,17 @@ sealed partial class Pilot {
     DateTime launchTime;
     string notice="",actionError="",installError="";
     readonly SceneSample sample=new SceneSample();
-    readonly TextBox[] values=new TextBox[3];
+    readonly TextBox[] values=new TextBox[7];
     readonly Button[] tabs=new Button[4];
-    readonly decimal[] lo={-50,-30,30},hi={50,30,100};
-    readonly string[] labels={"Height, cm","Tilt, °","FOV, °"};
+    readonly decimal[] lo=Preferences.Low,hi=Preferences.High;
+    readonly string[] labels={"Height, cm","Tilt, °","FOV, °","Diagonal, in","Eye distance, cm","Side angle, °","Gap, mm"};
+    readonly StackPanel[] fields=new StackPanel[7];
     readonly string[] navigation={"Screens","Camera","Game","Triple"};
     readonly string[] titles={"Three screens","Camera and FOV","Start the game","Enable Triple","Controls"};
     readonly string[] subtitles={"Full HD, 2K or 4K on each monitor","One setting for all three cameras","Windowed mode, DLSS and frame generation","Manually in the menu or automatically on track","Automatic detection of Full HD, 2K and 4K"};
     [DllImport("user32.dll")]static extern bool SetForegroundWindow(IntPtr window);
+    [DllImport("user32.dll")]static extern bool AllowSetForegroundWindow(int process);
+    static EventWaitHandle showRequest;
     T El<T>(string id) where T:FrameworkElement {return (T)host.FindName(id);}
     Button Btn(string name){return El<Button>(name);}
     TextBlock T(string name){return El<TextBlock>(name);}
@@ -67,7 +71,7 @@ sealed partial class Pilot {
         El<StackPanel>(group+"List").Children.Add(dock);
     }
     void BuildEditor(int i){
-        var field=new StackPanel{Margin=new Thickness(i==0?0:6,0,i==2?0:6,0)};
+        var field=fields[i]=new StackPanel{Margin=new Thickness(i==0||i==3?0:6,0,i==2||i==6?0:6,0)};
         field.Children.Add(new TextBlock{Text=labels[i],FontWeight=FontWeights.SemiBold,FontSize=14,Margin=new Thickness(0,0,0,7)});
         var row=new DockPanel();
         field.Children.Add(new Border{Background=Soft,CornerRadius=new CornerRadius(14),Padding=new Thickness(3),Child=row});
@@ -94,11 +98,10 @@ sealed partial class Pilot {
             else return;
             e.Handled=true;
         };
-        row.Children.Add(input);El<UniformGrid>("Editors").Children.Add(field);
+        row.Children.Add(input);El<UniformGrid>(i<3?"Editors":"ScreenEditors").Children.Add(field);
     }
-    decimal Get(int i){return i==0?profile.Height:i==1?profile.Pitch:profile.Fov;}
     void Commit(int i){
-        if(sync || values[i].Text==Num(Get(i)))return;
+        if(sync || values[i].Text==Num(profile[i]))return;
         decimal value;
         if(!Decimal.TryParse(values[i].Text.Replace(',','.'),NumberStyles.AllowDecimalPoint|NumberStyles.AllowLeadingSign,CultureInfo.InvariantCulture,out value)||
             value<lo[i] || value>hi[i]){
@@ -108,20 +111,54 @@ sealed partial class Pilot {
         Set(i,Math.Round(value,1,MidpointRounding.AwayFromZero));
     }
     void Adjust(int i,int delta){
-        Set(i,Math.Max(lo[i],Math.Min(hi[i],Get(i)+delta*(i==2?1m:.5m))));
+        Set(i,Math.Max(lo[i],Math.Min(hi[i],profile[i]+delta*StepOf(i))));
     }
     void Set(int i,decimal value){
-        if(i==0)profile.Height=value;
-        else if(i==1)profile.Pitch=value;
-        else{profile.Fov=value;profile.Own=true;}
+        var next=profile.Copy();
+        next[i]=value;
+        if(i==2)next.Own=true;
+        if(next.Screens && !next.Setup().Valid){
+            Info(labels[i]+": these measurements cannot be shown together. The previous value was kept.");
+            SyncFields();return;
+        }
+        profile=next;
         Info("");SyncFields();Persist();
     }
+    static decimal StepOf(int i){return i<2||i==3?.5m:1m;}
     void SyncFields(){
         sync=true;
-        for(int i=0;i<3;i++)values[i].Text=Num(Get(i));
+        for(int i=0;i<7;i++)values[i].Text=Num(profile[i]);
+        Check("UseScreens").IsChecked=profile.Screens;
+        El<UniformGrid>("ScreenEditors").Visibility=Show(profile.Screens);
+        fields[2].IsEnabled=Check("Override").IsEnabled=!profile.Screens;
+        fields[2].Opacity=Check("Override").Opacity=profile.Screens?.4:1;
+        T("ScreenNote").Text=profile.Screens?DescribeSetup(profile):
+            "Enter the size, distance and angle of your screens to calculate the FOV of each view.";
         Check("Override").IsChecked=profile.Own;
         values[2].Foreground=profile.Own?Black:Dim;
         sync=false;
+    }
+    static string DescribeSetup(Preferences p){
+        var view=p.Setup();
+        return String.Format(CultureInfo.InvariantCulture,"Vertical FOV: {0:0.#}° centre, {1:0.#}° sides. Total horizontal view: {2:0}°.",view.Center,view.Side,view.Total);
+    }
+    void ToggleScreens(){
+        if(sync)return;
+        var next=profile.Copy();
+        next.Screens=Check("UseScreens").IsChecked==true;
+        if(next.Screens && !next.Setup().Valid)Info("These measurements cannot be shown together. Reset the camera to start again.");
+        else{profile=next;Info("");Persist();}
+        SyncFields();
+    }
+    // The game covers the panel once it spans every screen. A Wine virtual
+    // desktop has no taskbar or Alt + Tab, so raise the window ourselves.
+    void ShowPanel(){
+        ReleaseKeys();
+        if(closed)return;
+        if(host.WindowState==WindowState.Minimized)host.WindowState=WindowState.Normal;
+        host.Topmost=true;host.Topmost=false;
+        host.Activate();
+        SetForegroundWindow(new WindowInteropHelper(host).Handle);
     }
     void Persist(){
         if(link!=null)link.Write(profile);
@@ -243,11 +280,11 @@ sealed partial class Pilot {
             var tab=tabs[n]=new Button{Style=(Style)host.FindResource("Plain")};
             tab.Click+=(s,e)=>Go(n);El<StackPanel>("Steps").Children.Add(tab);
         }
-        for(int i=0;i<3;i++)BuildEditor(i);
+        for(int i=0;i<7;i++)BuildEditor(i);
         AddLine("Game",1,"Start the game with the button below or open it in Steam. Wait for the main menu.");
         AddLine("Game",2,"Select windowed mode on one of the three screens. Leave the game's own triple-screen and split-screen modes disabled.");
         AddLine("Game",3,"Choose DLSS and frame generation modes if available. Apply the settings. Disable Triple before changing graphics settings.");
-        AddLine("Race",1,"From the game menu or lobby, return to the panel with Alt + Tab and click Enable Triple. It stays on between races.");
+        AddLine("Race",1,"From the game menu or lobby, return to the panel with Alt + Tab and click Enable Triple. The game then covers the panel. Press the overlay key in the game to bring it back.");
         AddLine("Race",2,"For automatic activation, keep the panel open and go out on track. Follow the server rules when playing online.");
         AddLine("Race",3,"In the cockpit, open the overlay and adjust the camera with the arrow keys. Enter saves the changes, Esc cancels them.");
         try{profile=Preferences.Load(b.Root);}catch{profile=new Preferences();Info("Could not read the profile. Default settings are in use.");}
@@ -265,6 +302,7 @@ sealed partial class Pilot {
             Update();
         };
         Check("Override").Click+=(s,e)=>{if(!sync){profile.Own=Check("Override").IsChecked==true;SyncFields();Persist();}};
+        Check("UseScreens").Click+=(s,e)=>ToggleScreens();
         Btn("Quick").Click+=async (s,e)=>await Command(!Active);
         Btn("Back").Click+=(s,e)=>{if(page==4)CopyReport();else Go(page-1);};
         Btn("Next").Click+=async (s,e)=>await Next();
@@ -330,12 +368,12 @@ sealed partial class Pilot {
             (page==2 && usable) || (race && CanStart));
         string status=page==0?"Window "+layout.Output:page==1?"Camera settings":!running?"Waiting for the game":"Checking the game…";
         string detail=page==0?"Next: import from iRacing or set up manually.":page==1?
-            (profile.Own?"Height, tilt and FOV are shared by all three views.":"The game currently controls the field of view."):
+            (profile.Screens?"The FOV of each view comes from your screen measurements.":profile.Own?"Height, tilt and FOV are shared by all three views.":"The game currently controls the field of view."):
             waiting?"Waiting for the Wreckfest 2 window.":"Open the game through Steam in windowed mode.";
         bool warning=false;
         if(page>=2 && usable){
             status=page==2?"Game found":"Ready to enable from the menu";
-            detail=page==2?"Apply your graphics settings, then continue to Triple.":"The game window will span all three screens.";
+            detail=page==2?"Apply your graphics settings, then continue to Triple.":"The game will cover this panel. Press "+options.Shortcut+" in the game to return.";
             UpdateAutoStatus(ref status,ref detail);
         }
         if(page==0 && CanStart)detail="You can enable Triple right from the game menu.";
@@ -349,7 +387,7 @@ sealed partial class Pilot {
         if(active){
             status=Drawing?"Three views · "+target.Output:link.State==8?"Triple enabled":"Preparing three cameras…";
             detail=Drawing?(link.Rate>0?String.Format("Scene ≈ {0:0.0} FPS excluding generated frames.",link.Rate):"Checking the scene frame rate…"):
-                "The three views appear once the game loads a camera.";
+                "The three views appear once the game loads a camera. "+options.Shortcut+" in the game opens this panel.";
             if(!layout.SameGroup(sessionLayout)){
                 status="The screen layout changed";detail="Disable Triple and enable it again for the new resolution.";warning=true;
             }
@@ -459,7 +497,8 @@ sealed partial class Pilot {
     void CopyReport(){
         var target=sessionLayout??layout;
         var text="Wreckfest 2 · Triple\r\n"+target.Title+" · "+target.Info+"\r\n"+
-            String.Format("Height {0} cm, tilt {1}°, FOV {2}\r\n",Num(profile.Height),Num(profile.Pitch),profile.Own?Num(profile.Fov)+"°":"set by game")+
+            String.Format("Height {0} cm, tilt {1}°, FOV {2}\r\n",Num(profile.Height),Num(profile.Pitch),profile.Screens?"from screens":profile.Own?Num(profile.Fov)+"°":"set by game")+
+            (profile.Screens?String.Format("Screens {0} in, distance {1} cm, side angle {2}°, gap {3} mm. ",Num(profile.Size),Num(profile.Distance),Num(profile.Angle),Num(profile.Gap))+DescribeSetup(profile)+"\r\n":"")+
             T("Status").Text+" · "+T("Detail").Text;
         if(link!=null)text+=String.Format("\r\nState {0}, code 0x{1:X8}, scene frames {2}",link.State,link.Error,link.Frames);
         if(Drawing)text+=String.Format(", current FOV {0:0.#}°",link.Lens);
@@ -491,7 +530,12 @@ sealed partial class Pilot {
         try{
             bool first;
             using(var mutex=new Mutex(true,@"Local\WF2TripleCameraPanel",out first)){
-                if(!first){MessageBox.Show("The Triple panel is already open. Return to it with Alt + Tab.","Triple");return;}
+                showRequest=new EventWaitHandle(false,EventResetMode.AutoReset,@"Local\WF2TripleCameraPanel-show");
+                if(!first){
+                    // Opening the app again raises the panel that is already running.
+                    AllowSetForegroundWindow(-1);showRequest.Set();
+                    return;
+                }
                 string root=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"WF2Triple","Universal");
                 new Application();
                 new Pilot(new Bundle(root)).Start();

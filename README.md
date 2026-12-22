@@ -27,7 +27,24 @@
 4. Start Wreckfest 2 in **Windowed** mode on one of the three displays. Leave the game's own triple-screen and split-screen modes disabled. Set DLSS and Frame Generation before enabling the mod.
 5. From the menu, lobby or race, use **Alt + Tab** to open the panel and select **Enable Triple**. No pause is required. The three views appear once the game supplies a compatible camera. Manual activation persists between events.
 
+The game window then covers the panel. Press **Insert** in the game to get back: it opens the panel directly in menus, and on track it opens the camera overlay, which has an **Open the Triple panel** button. Starting `Wreckfest2-Triple.exe` again also raises the running panel.
+
 Select **Disable Triple** to restore the normal game window before changing graphics settings or resolution. Exit the game to unload the module completely.
+
+## Match your physical screens
+
+By default the mod assumes that all three screens are equally far from your eyes and that each side screen is turned by exactly one screen's horizontal field of view. Other setups show bends at the seams.
+
+Tick **Match my physical screens** on the camera page and measure:
+
+| Setting | What to measure |
+| --- | --- |
+| **Diagonal** | Size of one screen in inches. All three must be the same 16:9 size. |
+| **Eye distance** | From your eyes to the middle of the centre screen, in cm |
+| **Side angle** | How far each side screen is turned towards you. 0° is a flat row, 90° is a right angle. |
+| **Gap** | From the edge of one image to the edge of the next, in mm. This is both bezels plus any space between them. |
+
+The panel then calculates the FOV and direction of each view, including a sideways lens shift where the side screens are off-centre. This replaces the custom vertical FOV. The in-game overlay offers eye distance and side angle instead of FOV, so you can fine-tune them while looking at a straight line across a seam. Your eyes should be level with the middle of the centre screen, and both side screens at the same angle.
 
 ## Display modes
 
@@ -102,7 +119,7 @@ The v52 captures cover short scenes. AI cars accelerated and collided while the 
 | Key | Action |
 | --- | --- |
 | **Insert** | Open the camera overlay on the centre display |
-| **↑ / ↓** | Select height, tilt or vertical FOV |
+| **↑ / ↓** | Select height, tilt or vertical FOV. With measured screens: height, tilt, eye distance or side angle |
 | **← / →** | Adjust all three views together |
 | **Enter** | Save and close |
 | **Esc** or the overlay shortcut again | Discard the preview |

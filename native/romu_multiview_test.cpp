@@ -78,7 +78,7 @@ static float* __fastcall ProjectDouble(void* camera,float* out,const float* poin
     auto v=XMVectorSet(point[0],point[1],point[2],1);
     auto a=XMVector3TransformCoord(v,XMMatrixInverse(nullptr,world));
     const float z=XMVectorGetZ(a),w=z*std::tan(Field<float>(camera,kCameraFov)*.5f);
-    out[0]=Field<float>(camera,0x2f0)*.5f*(1+XMVectorGetX(a)/(w*Field<float>(camera,kCameraAspect)));
+    out[0]=Field<float>(camera,0x2f0)*.5f*(1+XMVectorGetX(a)/(w*Field<float>(camera,kCameraAspect))+Field<float>(camera,kCameraShift));
     out[1]=Field<float>(camera,0x2f4)*.5f*(1-XMVectorGetY(a)/w);
     out[2]=z>0?.5f:-1.f;
     return out;
@@ -152,7 +152,9 @@ static void __fastcall SceneDouble(void* r,void*,bool){
         const auto& v=slots[i];
         check(v.viewport.width==eyeWidth && v.viewport.height==eyeHeight && v.viewport.x==eyeWidth*i && !v.viewport.y,"viewport");
         check(v.camera==&cameras[i] && v.index==i && v.group==(mode==1?0:i),"camera or group");
+        if(controls->screens)continue; // CheckScreens follows rays through the physical layout
         auto fov=Field<float>(v.camera,kCameraFov);
+        check(!Field<float>(v.camera,kCameraShift),"unexpected lens shift");
         check(std::abs(XMConvertToDegrees(fov)-expectedFov)<1.e-4f && Field<float>(v.camera,kCameraAspect)==16.f/9,"lens");
         auto& world=Field<XMFLOAT4X4>(v.camera,kCameraWorld);
         auto& inv=Field<XMFLOAT4X4>(v.camera,kCameraInverse);
@@ -204,6 +206,66 @@ static void Step(void* r){
     RenderNativeMultiviewFrame(FrameDouble,r,nullptr,false);
     check(!layoutScope && !outputScope && !Field<unsigned>(r,kLayoutCurrent) && !Field<unsigned>(r,kLayoutRequested),"layout leaked");
 }
+// Follow rays from the eye through points on each physical screen. Every ray
+// must land on the matching pixel of that screen's own image.
+static void CheckScreens(void* r,float inches,float distance,float angle,float gapMm){
+    const float diagonal=inches*2.54f,w=diagonal*16/std::sqrt(337.f),h=diagonal*9/std::sqrt(337.f);
+    const float gap=gapMm*.05f,a=XMConvertToRadians(angle); // half the gap, in cm
+    const float hingeX=w/2+gap,normal=hingeX*std::sin(a)+distance*std::cos(a);
+    const float middle=hingeX*std::cos(a)-distance*std::sin(a)+gap+w/2;
+    InterlockedIncrement(&controls->sequence);
+    controls->heightMetres=.03f;controls->pitchDegrees=2;controls->overrideFov=1;
+    controls->fovDegrees=XMConvertToDegrees(2*std::atan(h/2/distance));
+    controls->screens=1;
+    controls->sideFovDegrees=XMConvertToDegrees(2*std::atan(h/2/normal));
+    controls->sideYawDegrees=angle;
+    controls->sideShift=middle/(w/2);
+    InterlockedIncrement(&controls->sequence);
+    Field<float>(&source,0x2f0)=3840;Field<float>(&source,0x2f4)=1080;
+    Step(r);
+    check(state.load()==5,"layout stopped rendering");
+    auto base=XMLoadFloat4x4(&Field<XMFLOAT4X4>(&source,kCameraWorld));
+    base.r[3]=XMVectorSetW(XMVectorMultiplyAdd(base.r[1],XMVectorReplicate(.03f),base.r[3]),1);
+    const auto rig=XMMatrixRotationX(-XMConvertToRadians(2))*base;
+    for(unsigned eye=0;eye<3;++eye)for(float u:{-1.f,-.5f,0.f,.99f})for(float v:{-1.f,0.f,.7f}){
+        float x=u*w/2,z=distance;
+        if(eye!=1){
+            // Distance along the side screen from its hinge, outwards.
+            const float s=gap+w/2+(eye==2?u:-u)*w/2;
+            x=(hingeX+s*std::cos(a))*(eye==2?1:-1);
+            z=distance-s*std::sin(a);
+        }
+        float point[4],pixel[3]{};
+        // Any point further along the ray belongs to the same pixel.
+        XMStoreFloat4(reinterpret_cast<XMFLOAT4*>(point),XMVector3TransformCoord(XMVectorSet(x*.2f,v*h/2*.2f,z*.2f,1),rig));
+        cameras[eye].bytes[kCameraOrtho]=0;
+        ProjectDouble(&cameras[eye],pixel,point);
+        check(std::abs(pixel[0]/1920-1-u)<.002f && std::abs(1-pixel[1]/540-v)<.002f,"ray through a physical screen");
+        if(std::abs(u)<.98f && std::abs(v)<.98f){
+            float marker[3]{};
+            ProjectMarker(&source,marker,point);
+            check(std::abs(marker[0]-1280*eye-640*(1+u))<1.f,"marker on a physical screen");
+        }
+    }
+}
+static void CheckScreenLayouts(void* r){
+    const auto before=resourcePasses;
+    CheckScreens(r,27,70,45,10);
+    CheckScreens(r,32,60,60,0);
+    CheckScreens(r,27,90,0,12);
+    CheckScreens(r,49,120,25,30);
+    // A layout wrapped evenly around the eye equals the stock projection.
+    const float even=2*XMConvertToDegrees(std::atan(27*2.54f*16/std::sqrt(337.f)/2/70));
+    CheckScreens(r,27,70,even,0);
+    check(std::abs(rotations.shift[0])<1e-4f && std::abs(rotations.eyeFov[0]-rotations.eyeFov[1])<1e-4f,"even layout");
+    const float good=rotations.shift[0];
+    InterlockedIncrement(&controls->sequence);controls->sideShift=9;InterlockedIncrement(&controls->sequence);
+    Step(r);
+    check(rotations.shift[0]==good,"invalid layout accepted");
+    InterlockedIncrement(&controls->sequence);controls->screens=0;controls->sideShift=0;InterlockedIncrement(&controls->sequence);
+    SetControls(0,0,36);Step(r);
+    check(!Field<float>(&cameras[0],kCameraShift) && !Field<float>(&cameras[2],kCameraShift) && resourcePasses==before,"layout off");
+}
 static void Run(unsigned mode,unsigned width,unsigned height){
     eyeWidth=width/3;eyeHeight=height;
     printf("Target %ux%u, x=0/%u/%u\n",width,height,eyeWidth,2*eyeWidth);
@@ -252,6 +314,7 @@ static void Run(unsigned mode,unsigned width,unsigned height){
     for(float h:{-.5f,.025f,.5f})for(float pitch:{-30.f,0.f,.9f,30.f})for(float fov:{30.f,35.3f,36.f,50.f,100.f}){
         SetControls(h,pitch,fov);Step(r);
     }
+    CheckScreenLayouts(r);
     SetControls(0,0,0,false);Step(r);
     check(resourcePasses==basePasses+1,"settings triggered a rebuild");
     source.bytes[kCameraOrtho]=1;Step(r);
@@ -278,7 +341,7 @@ static void Run(unsigned mode,unsigned width,unsigned height){
     requested.store(false);Step(r);
     check(resourcePasses==basePasses+7 && state.load()==6 && !layoutOwner,"stop");
     installed.store(0);
-    printf("PASS mode %u: %u triple frames, 1 initial preparation in 10000 moving frames, camera changes, restore, scene changes\n",mode,scenes-initial);
+    printf("PASS mode %u: %u triple frames, 1 initial preparation in 10000 moving frames, camera changes, physical screen layouts, restore, scene changes\n",mode,scenes-initial);
 }
 int main(){
 #ifdef WF2_AUTO_TRIPLE

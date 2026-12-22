@@ -48,6 +48,9 @@ constexpr size_t kGroupShared=0xf8, kGroupResource=0x100, kGroupStride=0x10;
 constexpr size_t kRenderGroups=0x138, kAllocatedGroups=0x13c;
 constexpr size_t kLayoutRequested=0x144, kLayoutCurrent=0x148;
 constexpr size_t kCameraWorld=0x10, kCameraFov=0x88, kCameraAspect=0x8c, kCameraInverse=0xa0;
+// Lens shift in half image sizes. The scene applies it to each camera's
+// frustum before culling and projection. Temporal jitter is stored elsewhere.
+constexpr size_t kCameraShift=0x54;
 constexpr size_t kCameraOrtho=0x2ec, kCameraBytes=0x310;
 // Output proportions are fixed for the duration of a session, independent
 // of the internal DLSS render resolution and the placement of the HUD.
@@ -424,13 +427,29 @@ static bool SnapshotCamera(const void* source,Camera& destination){
 
 struct CameraRotations {
     float pitch=0,fov=0;
+    bool screens=false;
+    float sideFov=0,sideYaw=0,sideShift=0;
+    unsigned revision=0;
+    float eyeFov[3]{},shift[3]{};
     DirectX::XMFLOAT4X4 local[3];
-    void Refresh(float degrees,float radians,float aspect){
-        if(pitch==degrees && fov==radians)return;
+    void Refresh(const CameraAdjustments& pose,float radians,float aspect){
+        if(pitch==pose.pitch && fov==radians && screens==pose.screens &&
+           (!screens || (sideFov==pose.sideFov && sideYaw==pose.sideYaw && sideShift==pose.sideShift)))return;
         using namespace DirectX;
-        pitch=degrees;
+        pitch=pose.pitch;
         fov=radians;
-        const float yaw=2.f*std::atan(std::tan(fov*.5f)*aspect);
+        screens=pose.screens;
+        sideFov=pose.sideFov;sideYaw=pose.sideYaw;sideShift=pose.sideShift;
+        ++revision;
+        // Without a layout, equal lenses meet at the seams. With one, each
+        // camera faces its screen squarely and the shift aims it at the image.
+        const float yaw=screens?XMConvertToRadians(sideYaw):2.f*std::atan(std::tan(fov*.5f)*aspect);
+        eyeFov[0]=eyeFov[2]=screens?XMConvertToRadians(sideFov):fov;
+        eyeFov[1]=fov;
+        // The engine moves the frustum centre by minus the shift.
+        shift[0]=screens?sideShift:0.f;
+        shift[1]=0;
+        shift[2]=-shift[0];
         const auto tilt=XMMatrixRotationX(-XMConvertToRadians(pitch));
         XMStoreFloat4x4(&local[0],XMMatrixRotationY(-yaw)*tilt);
         XMStoreFloat4x4(&local[1],tilt);
@@ -443,7 +462,7 @@ static CameraRotations rotations;
 // HUD data is produced separately from scene submission. Share only the
 // lens and local transforms, never last frame's vehicle pose or camera pointers.
 struct MarkerLens {
-    float height,fov;
+    float height,fov[3],shift[3];
     DirectX::XMFLOAT4X4 local[3];
 };
 static SRWLOCK lensLock=SRWLOCK_INIT;
@@ -454,12 +473,13 @@ static ProjectFn originalProject;
 
 static void PublishLens(float height){
     // rotations is written only on the rendering thread.
-    static float pitch=0;
-    if(markerLens.height==height && markerLens.fov==rotations.fov && pitch==rotations.pitch)return;
-    pitch=rotations.pitch;
+    static unsigned revision=0;
+    if(markerLens.height==height && revision==rotations.revision)return;
+    revision=rotations.revision;
     AcquireSRWLockExclusive(&lensLock);
     markerLens.height=height;
-    markerLens.fov=rotations.fov;
+    memcpy(markerLens.fov,rotations.eyeFov,sizeof(markerLens.fov));
+    memcpy(markerLens.shift,rotations.shift,sizeof(markerLens.shift));
     memcpy(markerLens.local,rotations.local,sizeof(markerLens.local));
     ReleaseSRWLockExclusive(&lensLock);
 }
@@ -475,17 +495,19 @@ static float* ProjectMarker(void* stock,float* out,const float* point){
     AcquireSRWLockShared(&lensLock);
     const auto lens=markerLens;
     ReleaseSRWLockShared(&lensLock);
-    if(!lens.fov)return originalProject(stock,out,point);
+    if(!lens.fov[1])return originalProject(stock,out,point);
     auto& world=Field<XMFLOAT4X4>(&copy,kCameraWorld);
     auto origin=XMLoadFloat4x4(&world);
     origin.r[3]=XMVectorSetW(XMVectorMultiplyAdd(origin.r[1],XMVectorReplicate(lens.height),origin.r[3]),1);
     Field<float>(&copy,kCameraAspect)=kEyeAspect;
-    Field<float>(&copy,kCameraFov)=lens.fov;
+    const float stockShift=Field<float>(&copy,kCameraShift);
     Field<float>(&copy,0x2f8)=0; // the HUD lens override would bypass the actual render FOV
     // Use the unmodified game's depth and pixel convention. Check the
     // center first and accept the first in-frustum anchor only.
     for(unsigned eye:{1u,0u,2u}){
         XMStoreFloat4x4(&world,XMLoadFloat4x4(&lens.local[eye])*origin);
+        Field<float>(&copy,kCameraFov)=lens.fov[eye];
+        Field<float>(&copy,kCameraShift)=stockShift+lens.shift[eye];
         float p[3]{};
         originalProject(&copy,p,point);
         if(!(p[0]>=0 && p[0]<=width && p[1]>=0 && p[1]<=height && p[2]>0 && p[2]<=1))continue;
@@ -518,7 +540,7 @@ static bool MakeCameras(const void* source,float& fov){
     auto pose=settings.Read();
     if(pose.overrideFov)fov=XMConvertToRadians(pose.fov);
     constexpr float aspect=kEyeAspect;
-    rotations.Refresh(pose.pitch,fov,aspect);
+    rotations.Refresh(pose,fov,aspect);
     PublishLens(pose.height);
     auto origin=input;
     origin.r[3]=XMVectorSetW(XMVectorMultiplyAdd(input.r[1],XMVectorReplicate(pose.height),input.r[3]),world._44);
@@ -536,7 +558,8 @@ static bool MakeCameras(const void* source,float& fov){
         auto* bytes=cameras[eye].bytes.data();
         memcpy(bytes+kCameraWorld,&adjusted,sizeof(adjusted));
         memcpy(bytes+kCameraInverse,&inverse,sizeof(inverse));
-        memcpy(bytes+kCameraFov,&fov,sizeof(fov));
+        memcpy(bytes+kCameraFov,&rotations.eyeFov[eye],sizeof(fov));
+        Field<float>(bytes,kCameraShift)+=rotations.shift[eye];
         memcpy(bytes+kCameraAspect,&aspect,sizeof(aspect));
     }
     return true;
