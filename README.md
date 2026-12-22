@@ -27,7 +27,7 @@
 4. Start Wreckfest 2 in **Windowed** mode on one of the three displays. Leave the game's own triple-screen and split-screen modes disabled. Set DLSS and Frame Generation before enabling the mod.
 5. From the menu, lobby or race, use **Alt + Tab** to open the panel and select **Enable Triple**. No pause is required. The three views appear once the game supplies a compatible camera. Manual activation persists between events.
 
-The game window then covers the panel. Press **Insert** in the game to get back: it opens the panel directly in menus, and on track it opens the camera overlay, which has an **Open the Triple panel** button. Starting `Wreckfest2-Triple.exe` again also raises the running panel.
+The panel stays on top of the game. Minimise it to drive. Press **Insert** in the game to get back: it opens the panel directly in menus, and on track it opens the camera overlay, which has an **Open the Triple panel** button. Starting `Wreckfest2-Triple.exe` again also raises the running panel.
 
 Select **Disable Triple** to restore the normal game window before changing graphics settings or resolution. Exit the game to unload the module completely.
 

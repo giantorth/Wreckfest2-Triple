@@ -127,12 +127,15 @@ sealed partial class Pilot {
         ReleaseKeys();link.State=8;Pulse();
         Assert(Active && !Drawing && toggleRegistered,"shortcut while waiting for a camera");
         SendMessage(panelHandle,0x312,new IntPtr(ToggleId),IntPtr.Zero);
-        Assert(host.WindowState==WindowState.Normal && !hud.IsVisible && draft==null && !toggleRegistered && !host.Topmost,"shortcut raises the panel");
+        Assert(host.WindowState==WindowState.Normal && !hud.IsVisible && draft==null && !toggleRegistered && host.Topmost,"shortcut raises the panel");
         link.State=5;Pulse();
         SendMessage(panelHandle,0x312,new IntPtr(ToggleId),IntPtr.Zero);
         Assert(hud.IsVisible,"overlay with three views");
         H<Button>("PanelHud").RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
         Assert(!hud.IsVisible && draft==null,"overlay leads to the panel");
+        link.State=6;Update();
+        Assert(!Active && !host.Topmost,"panel released after Triple stops");
+        link.State=5;Update();
         host.Hide();host.Opacity=1;
         Console.WriteLine("PASS overlay shortcut and button return to the panel");
         ReleaseKeys();testForeground=null;
@@ -144,7 +147,19 @@ sealed partial class Pilot {
         byte[] b=new byte[1218];
         BitConverter.GetBytes(1869769584u).CopyTo(b,0);b[5]=(byte)flags;b[1063]=(byte)stage;b[1090]=(byte)car;return b;
     }
+    void PortTests(){
+        // A helper started while the port is open must not keep it busy.
+        var start=new System.Diagnostics.ProcessStartInfo("ping","-n 4 127.0.0.1"){UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true};
+        int port;System.Diagnostics.Process child;
+        using(var first=new RaceFeed(0)){port=first.BoundPort;child=System.Diagnostics.Process.Start(start);}
+        using(child){
+            using(var again=new RaceFeed(port))Assert(!child.HasExited && again.BoundPort==port,"port reopened beside a helper");
+            child.Kill();
+        }
+        Console.WriteLine("PASS helper processes do not hold the telemetry port");
+    }
     void AutoTests(){
+        PortTests();
         feed=new RaceFeed(0);feedConfigured=true;testForeground=true;
         var g=feed.Gate;var race=Packet(32,3,1);var menu=Packet(0,0,0);
         var client=Packet(40,3,15);var lobby=Packet(8,0,0);

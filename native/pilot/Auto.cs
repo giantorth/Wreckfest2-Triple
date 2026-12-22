@@ -5,7 +5,7 @@ using System.Threading.Tasks;
 
 sealed partial class Pilot {
     RaceFeed feed;
-    bool pendingConfig,feedConfigured;
+    bool pendingConfig,feedConfigured,portBusy;
     long retryConfigAt;
     // Clicking the button is independent of UDP, session type, pause and game focus.
     bool CanStart {get{return layout.Ready && link!=null && link.Compatible && !link.Blocked && !Active && installError.Length==0;}}
@@ -25,11 +25,11 @@ sealed partial class Pilot {
         return games.Length>0;
     }
     void SetupFeed(){
-        pendingConfig=false;feedNote="";
-        DisconnectFeed();
+        pendingConfig=portBusy=false;feedNote="";feedConfigured=false;
+        if(!options.Auto)DisconnectFeed();
         retryConfigAt=clock.ElapsedMilliseconds+12000;
         try{
-            if(options.Auto)feed=new RaceFeed();
+            if(options.Auto && feed==null)feed=new RaceFeed();
             string path=TelemetrySettings.Locate();
             if(path==null){
                 if(options.Auto){
@@ -46,7 +46,8 @@ sealed partial class Pilot {
                 "Keep the panel open and restart the game to use auto-start. Manual activation is available now.":
                 "Auto-start is off. To restore the original config, close the game before exiting the panel.";
         }catch(SocketException){
-            feedNote="Local port 32154 is in use. Enable Triple manually, or free the port and try again.";
+            portBusy=true;retryConfigAt=clock.ElapsedMilliseconds+3000;
+            feedNote="Another program is using local port 32154, so auto-start is waiting for it. Manual activation still works.";
         }catch(InvalidOperationException ex){
             feedNote=ex.Message;
         }catch{

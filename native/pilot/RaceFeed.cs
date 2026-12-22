@@ -6,6 +6,7 @@ using System.IO;
 using System.Linq;
 using System.Net;
 using System.Net.Sockets;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Web.Script.Serialization;
@@ -56,8 +57,12 @@ sealed class RaceFeed : IDisposable {
     readonly byte[] data=new byte[8192];
     public readonly RaceGate Gate=new RaceGate();
     public int BoundPort {get{return ((IPEndPoint)socket.LocalEndPoint).Port;}}
+    [DllImport("kernel32.dll")]static extern bool SetHandleInformation(IntPtr handle,int mask,int flags);
     public RaceFeed(int port=Port){
         try{
+            // A controller process would otherwise inherit the socket and keep
+            // the port busy after the panel closes it.
+            SetHandleInformation(socket.Handle,1,0);
             socket.ExclusiveAddressUse=true;
             socket.ReceiveBufferSize=1024*1024;
             socket.Bind(new IPEndPoint(IPAddress.Loopback,port));socket.Blocking=false;

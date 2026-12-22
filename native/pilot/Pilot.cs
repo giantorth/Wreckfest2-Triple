@@ -150,13 +150,15 @@ sealed partial class Pilot {
         else{profile=next;Info("");Persist();}
         SyncFields();
     }
+    // Stay above the spanned game until Triple stops or the user minimises the panel.
     // The game covers the panel once it spans every screen. A Wine virtual
     // desktop has no taskbar or Alt + Tab, so raise the window ourselves.
     void ShowPanel(){
         ReleaseKeys();
         if(closed)return;
         if(host.WindowState==WindowState.Minimized)host.WindowState=WindowState.Normal;
-        host.Topmost=true;host.Topmost=false;
+        host.Topmost=true;
+        if(!Active)host.Topmost=false; // otherwise Update releases it when Triple stops
         host.Activate();
         SetForegroundWindow(new WindowInteropHelper(host).Handle);
     }
@@ -284,7 +286,7 @@ sealed partial class Pilot {
         AddLine("Game",1,"Start the game with the button below or open it in Steam. Wait for the main menu.");
         AddLine("Game",2,"Select windowed mode on one of the three screens. Leave the game's own triple-screen and split-screen modes disabled.");
         AddLine("Game",3,"Choose DLSS and frame generation modes if available. Apply the settings. Disable Triple before changing graphics settings.");
-        AddLine("Race",1,"From the game menu or lobby, return to the panel with Alt + Tab and click Enable Triple. The game then covers the panel. Press the overlay key in the game to bring it back.");
+        AddLine("Race",1,"From the game menu or lobby, return to the panel with Alt + Tab and click Enable Triple. The panel stays on top of the game. Minimise it to drive and press the overlay key in the game to bring it back.");
         AddLine("Race",2,"For automatic activation, keep the panel open and go out on track. Follow the server rules when playing online.");
         AddLine("Race",3,"In the cockpit, open the overlay and adjust the camera with the arrow keys. Enter saves the changes, Esc cancels them.");
         try{profile=Preferences.Load(b.Root);}catch{profile=new Preferences();Info("Could not read the profile. Default settings are in use.");}
@@ -337,6 +339,7 @@ sealed partial class Pilot {
         bool running=link!=null;
         bool usable=running && link.Compatible;
         bool active=Active;
+        if(!active && !commanding && host.Topmost)host.Topmost=false;
         if(!active && !commanding)sessionLayout=null;
         else if(sessionLayout==null && layout.Ready)sessionLayout=layout;
         var target=sessionLayout??layout;
@@ -373,7 +376,7 @@ sealed partial class Pilot {
         bool warning=false;
         if(page>=2 && usable){
             status=page==2?"Game found":"Ready to enable from the menu";
-            detail=page==2?"Apply your graphics settings, then continue to Triple.":"The game will cover this panel. Press "+options.Shortcut+" in the game to return.";
+            detail=page==2?"Apply your graphics settings, then continue to Triple.":"This panel stays on top. Minimise it to drive, then press "+options.Shortcut+" in the game to return.";
             UpdateAutoStatus(ref status,ref detail);
         }
         if(page==0 && CanStart)detail="You can enable Triple right from the game menu.";
@@ -406,6 +409,7 @@ sealed partial class Pilot {
         polling=true;
         try{
             if(link!=null&&!link.Alive){Release();retryConfigAt=0;}
+            if(portBusy && clock.ElapsedMilliseconds>=retryConfigAt)SetupFeed();
             if(link==null){
                 if(pendingConfig && clock.ElapsedMilliseconds>=retryConfigAt)SetupFeed();
                 link=GameLink.Find(out ambiguous);
@@ -491,6 +495,9 @@ sealed partial class Pilot {
         }
         if(start && actionError=="" && Active){
             Go(4);profile.Skip=true;Persist();
+#if !QA
+            if(!automatic)ShowPanel();
+#endif
         }
         await Poll();
     }
